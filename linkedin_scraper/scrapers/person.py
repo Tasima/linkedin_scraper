@@ -1,17 +1,35 @@
 """Person/Profile scraper for LinkedIn."""
 
+from __future__ import annotations
+
 import logging
 import re
 from typing import Optional
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit, urlunsplit
 from playwright.async_api import Page
 
 from .base import BaseScraper
 from ..models import Person, Experience, Education, Accomplishment, Interest, Contact
 from ..callbacks import ProgressCallback, SilentCallback
-from ..core.exceptions import ScrapingError
+from ..core.exceptions import AuthenticationError, RateLimitError, ScrapingError
 
 logger = logging.getLogger(__name__)
+
+# Errors that mean the session itself is unusable. They must reach the caller
+# unchanged instead of being swallowed per section or re-labelled.
+_FATAL_ERRORS = (AuthenticationError, RateLimitError)
+
+
+def _normalize_profile_url(url: str) -> str:
+    """Drop query/fragment and ensure a trailing slash.
+
+    Detail pages are built with ``urljoin(base, "details/...")``, which
+    replaces the last path segment when the base lacks a trailing slash
+    (``/in/johndoe`` -> ``/in/details/...``).
+    """
+    parts = urlsplit(url.strip())
+    path = parts.path if parts.path.endswith("/") else parts.path + "/"
+    return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
 
 
 class PersonScraper(BaseScraper):
@@ -42,10 +60,11 @@ class PersonScraper(BaseScraper):
             ScrapingError: If scraping fails
         """
         await self.callback.on_start("person", linkedin_url)
+        profile_url = _normalize_profile_url(linkedin_url)
 
         try:
             # Navigate to profile first (this loads the page with our session)
-            await self.navigate_and_wait(linkedin_url)
+            await self.navigate_and_wait(profile_url)
             await self.callback.on_progress("Navigated to profile", 10)
 
             # Now check if logged in
@@ -71,21 +90,21 @@ class PersonScraper(BaseScraper):
             await self.scroll_page_to_bottom(pause_time=0.5, max_scrolls=3)
 
             # Get experiences
-            experiences = await self._get_experiences(linkedin_url)
-            await self.callback.on_progress(f"Got {len(experiences)} experiences", 60)
+            experiences = await self._get_experiences(profile_url)
+            await self.callback.on_progress(f"Got {len(experiences)} experiences", 40)
 
-            educations = await self._get_educations(linkedin_url)
+            educations = await self._get_educations(profile_url)
             await self.callback.on_progress(f"Got {len(educations)} educations", 50)
 
-            interests = await self._get_interests(linkedin_url)
+            interests = await self._get_interests(profile_url)
             await self.callback.on_progress(f"Got {len(interests)} interests", 65)
 
-            accomplishments = await self._get_accomplishments(linkedin_url)
+            accomplishments = await self._get_accomplishments(profile_url)
             await self.callback.on_progress(
                 f"Got {len(accomplishments)} accomplishments", 85
             )
 
-            contacts = await self._get_contacts(linkedin_url)
+            contacts = await self._get_contacts(profile_url)
             await self.callback.on_progress(f"Got {len(contacts)} contacts", 95)
 
             person = Person(
@@ -106,9 +125,12 @@ class PersonScraper(BaseScraper):
 
             return person
 
+        except _FATAL_ERRORS as e:
+            await self.callback.on_error(e)
+            raise
         except Exception as e:
             await self.callback.on_error(e)
-            raise ScrapingError(f"Failed to scrape person profile: {e}")
+            raise ScrapingError(f"Failed to scrape person profile: {e}") from e
 
     async def _get_name_and_location(self) -> tuple[str, Optional[str]]:
         """Extract name and location from the profile top card."""
@@ -264,6 +286,8 @@ class PersonScraper(BaseScraper):
                     )
                 )
 
+        except _FATAL_ERRORS:
+            raise
         except Exception as e:
             logger.warning(
                 f"Error getting experiences: {e}. "
@@ -630,6 +654,8 @@ class PersonScraper(BaseScraper):
                     )
                 )
 
+        except _FATAL_ERRORS:
+            raise
         except Exception as e:
             logger.warning(
                 f"Error getting educations: {e}. "
@@ -867,6 +893,8 @@ class PersonScraper(BaseScraper):
                         )
                     )
 
+        except _FATAL_ERRORS:
+            raise
         except Exception as e:
             logger.warning(f"Error getting interests: {e}")
 
@@ -974,6 +1002,8 @@ class PersonScraper(BaseScraper):
                         seen_titles.add(parsed.title)
                         accomplishments.append(parsed)
 
+            except _FATAL_ERRORS:
+                raise
             except Exception as e:
                 logger.debug(f"Error getting {category}s: {e}")
                 continue
@@ -1202,6 +1232,8 @@ class PersonScraper(BaseScraper):
                         Contact(type=contact_type, value=value, label=label)
                     )
 
+        except _FATAL_ERRORS:
+            raise
         except Exception as e:
             logger.warning(f"Error getting contacts: {e}")
 
