@@ -30,7 +30,9 @@ from ..core.exceptions import (
     AuthenticationError,
     RateLimitError,
     ScrapingError,
+    UnsafeURLError,
 )
+from ..core.utils import ensure_on_linkedin
 from ..models.job import JobFeedItem
 from .base import BaseScraper
 from .job import JobScraper
@@ -434,6 +436,7 @@ class JobFeedScraper(BaseScraper):
         await self.page.goto(
             url, wait_until="domcontentloaded", timeout=max(1000, int(timeout_ms))
         )
+        ensure_on_linkedin(self.page)
         try:
             await self.page.wait_for_load_state(
                 "domcontentloaded", timeout=max(1000, int(timeout_ms))
@@ -539,6 +542,8 @@ class JobFeedScraper(BaseScraper):
                 logger.debug(f"Fetching feed page: {url}")
                 try:
                     html_text = await self._fetch_page(url, remaining_ms)
+                except UnsafeURLError:
+                    raise
                 except Exception as exc:
                     if _time.monotonic() >= deadline:
                         stop_reason = "timeout"

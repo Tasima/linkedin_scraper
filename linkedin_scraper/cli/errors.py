@@ -9,6 +9,7 @@ from ..core.exceptions import (
     ProfileNotFoundError,
     RateLimitError,
     ScrapingError,
+    UnsafeURLError,
 )
 
 EXIT_OK = 0
@@ -39,9 +40,17 @@ def classify_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:
         payload["hint"] = "Run with --help to see required arguments and URL formats."
         return EXIT_USAGE, payload
 
+    if isinstance(exc, UnsafeURLError):
+        payload["hint"] = (
+            "Only https://*.linkedin.com URLs are scraped. Check the URL, or "
+            "whether LinkedIn redirected the browser off-site."
+        )
+        return EXIT_USAGE, payload
+
     if isinstance(exc, AuthenticationError):
         payload["hint"] = (
-            "Refresh auth via `linkedin-scraper auth login --cookie <li_at>`, "
+            "Refresh auth via `linkedin-scraper auth login --cookie-env` "
+            "(reads $LINKEDIN_LI_AT), "
             "`linkedin-scraper auth login --env`, or interactive "
             "`linkedin-scraper auth login --manual`."
         )

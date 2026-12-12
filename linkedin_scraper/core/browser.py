@@ -3,6 +3,8 @@
 import asyncio
 import json
 import logging
+import os
+import stat
 from pathlib import Path
 from typing import Optional, Dict, Any
 from playwright.async_api import async_playwright, Browser, BrowserContext, Page, Playwright
@@ -32,6 +34,21 @@ _CHROMIUM_STEALTH_ARGS = [
     "--no-default-browser-check",
     "--disable-infobars",
 ]
+
+
+def _warn_if_readable_by_others(filepath: str) -> None:
+    """Warn (never modify) when a session file is group/world accessible."""
+    if os.name != "posix":
+        return
+    try:
+        mode = stat.S_IMODE(os.stat(filepath).st_mode)
+    except OSError:
+        return
+    if mode & 0o077:
+        logger.warning(
+            f"Session file {filepath} has mode {oct(mode)} and is readable by other "
+            f"users; it contains your LinkedIn login cookie. Run: chmod 600 {filepath}"
+        )
 
 
 class BrowserManager:
@@ -239,13 +256,20 @@ class BrowserManager:
             raise RuntimeError("No browser context to save")
         
         storage_state = await self._context.storage_state()
-        
+
         path = Path(filepath)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        
-        with open(filepath, 'w') as f:
+        # Only a newly created directory gets 0700; an existing one (possibly
+        # the user's working directory) is left untouched.
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+        # The file holds the li_at cookie, which logs anyone in as this user:
+        # create it owner-only (0600) instead of the umask default (often 0644).
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w') as f:
             json.dump(storage_state, f, indent=2)
-        
+        # O_CREAT's mode only applies to new files; tighten an existing one too.
+        os.chmod(path, 0o600)
+
         logger.info(f"Session saved to {filepath}")
     
     async def load_session(self, filepath: str) -> None:
@@ -257,7 +281,9 @@ class BrowserManager:
         """
         if not Path(filepath).exists():
             raise FileNotFoundError(f"Session file not found: {filepath}")
-        
+
+        _warn_if_readable_by_others(filepath)
+
         # Close existing context and create new one with stored state
         if self._context:
             await self._context.close()

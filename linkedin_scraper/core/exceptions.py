@@ -37,3 +37,8 @@ class NetworkError(LinkedInScraperException):
 class ScrapingError(LinkedInScraperException):
     """Raised when scraping fails for various reasons."""
     pass
+
+
+class UnsafeURLError(ScrapingError):
+    """Raised when a target URL, or the page the browser landed on, is not LinkedIn."""
+    pass

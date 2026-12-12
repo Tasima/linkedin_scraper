@@ -6,7 +6,7 @@ import sys
 from datetime import datetime, timezone
 from argparse import Namespace
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional, TextIO
 
 from ..callbacks import ProgressCallback, SilentCallback
 from ..core.auth import (
@@ -34,10 +34,18 @@ from ..scrapers.job_feed import (
 from .callbacks import StderrProgressCallback
 from .errors import EXIT_AUTH, EXIT_OK, EXIT_PARTIAL, CliUsageError
 from .session import (
+    STDIN_COOKIE,
     AuthSource,
     default_session_save_path,
+    read_cookie_from_stdin,
     resolve_auth_source,
     validate_target_url,
+)
+
+_LITERAL_COOKIE_WARNING = (
+    "Warning: passing the li_at cookie as a command-line value exposes it to other "
+    "local users (e.g. via `ps`) and to shell history. Use $LINKEDIN_LI_AT, "
+    "`auth login --cookie-env`, or `--cookie -` to read it from stdin."
 )
 
 _SCHEMA_MODELS = {
@@ -70,6 +78,31 @@ def write_json_output(data: Any, output_path: Optional[str], compact: bool) -> N
         sys.stdout.flush()
 
 
+def _warn_if_literal_cookie(value: Optional[str]) -> None:
+    """Warn on stderr when an li_at value was passed directly in argv."""
+    if value and value != STDIN_COOKIE:
+        print(_LITERAL_COOKIE_WARNING, file=sys.stderr)
+
+
+def _resolve_source(
+    args: Namespace,
+    env: Mapping[str, str],
+    cwd: Optional[Path],
+    home: Optional[Path],
+    stdin: Optional[TextIO],
+) -> Optional[AuthSource]:
+    cookie_arg = getattr(args, "cookie", None)
+    _warn_if_literal_cookie(cookie_arg)
+    return resolve_auth_source(
+        getattr(args, "session", None),
+        cookie_arg,
+        env,
+        cwd=cwd,
+        home=home,
+        stdin=stdin,
+    )
+
+
 def _browser_kwargs(args: Namespace, force_headed: bool = False) -> dict:
     return {
         "headless": False if (force_headed or getattr(args, "headed", False)) else True,
@@ -96,15 +129,10 @@ async def _run_auth(
     home: Optional[Path],
     browser_factory: Callable[..., Any],
     auth: Mapping[str, Callable[..., Any]],
+    stdin: Optional[TextIO] = None,
 ) -> int:
     if args.auth_command == "status":
-        source = resolve_auth_source(
-            getattr(args, "session", None),
-            getattr(args, "cookie", None),
-            env,
-            cwd=cwd,
-            home=home,
-        )
+        source = _resolve_source(args, env, cwd, home, stdin)
         if source is None:
             write_json_output(
                 {"logged_in": False, "auth_source": None, "url": None},
@@ -149,11 +177,28 @@ async def _run_auth(
         )
         force_headed = bool(getattr(args, "manual", False))
 
+        # Resolve the cookie before launching a browser so bad input fails fast.
+        login_cookie: Optional[str] = None
+        raw_cookie = getattr(args, "login_cookie", None)
+        if raw_cookie:
+            _warn_if_literal_cookie(raw_cookie)
+            login_cookie = (
+                read_cookie_from_stdin(stdin)
+                if raw_cookie == STDIN_COOKIE
+                else raw_cookie
+            )
+        elif getattr(args, "login_cookie_env", False):
+            login_cookie = env.get("LINKEDIN_LI_AT")
+            if not login_cookie:
+                raise CliUsageError(
+                    "--cookie-env was given but $LINKEDIN_LI_AT is not set or is empty."
+                )
+
         async with browser_factory(
             **_browser_kwargs(args, force_headed=force_headed)
         ) as browser:
-            if getattr(args, "login_cookie", None):
-                await auth["login_with_cookie"](browser.page, args.login_cookie)
+            if login_cookie:
+                await auth["login_with_cookie"](browser.page, login_cookie)
                 mode = "cookie"
             elif getattr(args, "env", False):
                 await auth["login_with_credentials"](browser.page)
@@ -219,6 +264,7 @@ async def _run_feed(
     browser_factory: Callable[..., Any],
     scrapers: Mapping[str, Callable[..., Any]],
     auth: Mapping[str, Callable[..., Any]],
+    stdin: Optional[TextIO] = None,
 ) -> int:
     searches = _parse_feed_searches(args)
 
@@ -233,13 +279,7 @@ async def _run_feed(
     except ValueError as exc:
         raise CliUsageError(str(exc)) from exc
 
-    source = resolve_auth_source(
-        getattr(args, "session", None),
-        getattr(args, "cookie", None),
-        env,
-        cwd=cwd,
-        home=home,
-    )
+    source = _resolve_source(args, env, cwd, home, stdin)
     if source is None:
         raise AuthenticationError(
             "No LinkedIn session or li_at cookie found. "
@@ -305,6 +345,7 @@ async def run_command(
     browser_factory: Callable[..., Any] = BrowserManager,
     scraper_factories: Optional[Mapping[str, Callable[..., Any]]] = None,
     auth_funcs: Optional[Mapping[str, Callable[..., Any]]] = None,
+    stdin: Optional[TextIO] = None,
 ) -> int:
     """Dispatch a parsed CLI Namespace and return a semantic exit code."""
     resolved_env = os.environ if env is None else env
@@ -332,26 +373,23 @@ async def run_command(
     }
 
     if args.command == "auth":
-        return await _run_auth(args, resolved_env, cwd, home, browser_factory, auth)
+        return await _run_auth(
+            args, resolved_env, cwd, home, browser_factory, auth, stdin=stdin
+        )
 
     scrapers = {**_SCRAPER_DEFAULTS, **(scraper_factories or {})}
 
     if args.command == "feed":
         return await _run_feed(
-            args, resolved_env, cwd, home, browser_factory, scrapers, auth
+            args, resolved_env, cwd, home, browser_factory, scrapers, auth,
+            stdin=stdin,
         )
 
     # Fail fast on URL shape before touching auth or Playwright.
     if args.command in ("person", "company", "posts", "job"):
         validate_target_url(args.command, args.url)
 
-    source = resolve_auth_source(
-        getattr(args, "session", None),
-        getattr(args, "cookie", None),
-        resolved_env,
-        cwd=cwd,
-        home=home,
-    )
+    source = _resolve_source(args, resolved_env, cwd, home, stdin)
     if source is None:
         raise AuthenticationError(
             "No LinkedIn session or li_at cookie found. "

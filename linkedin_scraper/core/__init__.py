@@ -16,7 +16,8 @@ from .exceptions import (
     ElementNotFoundError,
     ProfileNotFoundError,
     NetworkError,
-    ScrapingError
+    ScrapingError,
+    UnsafeURLError,
 )
 from .utils import (
     retry_async,
@@ -27,7 +28,9 @@ from .utils import (
     scroll_to_half,
     click_see_more_buttons,
     handle_modal_close,
-    is_page_loaded
+    is_page_loaded,
+    is_linkedin_url,
+    ensure_on_linkedin,
 )
 
 __all__ = [
@@ -48,6 +51,7 @@ __all__ = [
     'ProfileNotFoundError',
     'NetworkError',
     'ScrapingError',
+    'UnsafeURLError',
     # Utils
     'retry_async',
     'detect_rate_limit',
@@ -58,4 +62,6 @@ __all__ = [
     'click_see_more_buttons',
     'handle_modal_close',
     'is_page_loaded',
+    'is_linkedin_url',
+    'ensure_on_linkedin',
 ]

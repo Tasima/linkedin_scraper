@@ -9,7 +9,7 @@ _ROOT_EPILOG = dedent(
     """
     WORKFLOW (recommended for agents & scripts):
       1. Check session health:  linkedin-scraper auth status
-      2. If not logged in:      linkedin-scraper auth login --cookie "$LINKEDIN_LI_AT"
+      2. If not logged in:      linkedin-scraper auth login --cookie-env   (reads $LINKEDIN_LI_AT)
                                 (or --env using LINKEDIN_EMAIL/LINKEDIN_PASSWORD; --manual needs a GUI)
       3. Inspect output schema: linkedin-scraper schema person
       4. Scrape pure JSON:      linkedin-scraper person https://www.linkedin.com/in/williamhgates/
@@ -18,8 +18,9 @@ _ROOT_EPILOG = dedent(
     AUTH PRECEDENCE (first match wins):
       1. --session PATH            Explicit Playwright storage_state JSON file
       2. $LINKEDIN_SESSION_PATH    Environment variable pointing to a session file
-      3. --cookie LI_AT            Explicit LinkedIn li_at cookie value
-      4. $LINKEDIN_LI_AT           Environment variable containing li_at cookie
+      3. --cookie -                li_at cookie read from stdin (--cookie VALUE also works
+                                   but exposes the token to other local users via `ps`)
+      4. $LINKEDIN_LI_AT           Environment variable containing li_at cookie (preferred)
       5. ./linkedin_session.json   Default session file in current directory
       6. ~/.config/linkedin-scraper/session.json
 
@@ -63,7 +64,11 @@ def _build_common_parent(
             "--cookie",
             default=default_none,
             metavar="LI_AT",
-            help="LinkedIn li_at cookie value (overrides $LINKEDIN_LI_AT).",
+            help=(
+                "LinkedIn li_at cookie; '-' reads it from stdin (overrides $LINKEDIN_LI_AT). "
+                "Prefer $LINKEDIN_LI_AT or '-': a literal value is visible to other "
+                "local users in the process list."
+            ),
         )
     g_auth.add_argument(
         "--headed",
@@ -174,14 +179,19 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=dedent(
             """
             NON-INTERACTIVE MODES (safe for headless agents):
-              --cookie LI_AT   Authenticate with a browser li_at cookie value
+              --cookie-env     Authenticate with the li_at cookie in $LINKEDIN_LI_AT (recommended)
+              --cookie -       Authenticate with an li_at cookie read from stdin
               --env            Use LINKEDIN_EMAIL (or LINKEDIN_USERNAME) + LINKEDIN_PASSWORD from env/.env
+
+              --cookie VALUE still works but puts the token in the process list,
+              where other local users can read it; a warning is printed.
 
             INTERACTIVE MODE (requires human + display):
               --manual         Opens a visible browser window and waits up to --timeout seconds for login/2FA
 
             EXAMPLES:
-              linkedin-scraper auth login --cookie "$LINKEDIN_LI_AT" --session ./linkedin_session.json
+              linkedin-scraper auth login --cookie-env --session ./linkedin_session.json
+              pass show linkedin/li_at | linkedin-scraper auth login --cookie -
               linkedin-scraper auth login --env
               linkedin-scraper auth login --manual --timeout 300
             """
@@ -191,7 +201,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     mode = p_login.add_mutually_exclusive_group(required=True)
     mode.add_argument(
-        "--cookie", dest="login_cookie", metavar="LI_AT", help="Login using an li_at cookie."
+        "--cookie",
+        dest="login_cookie",
+        metavar="LI_AT",
+        help="Login using an li_at cookie; '-' reads it from stdin.",
+    )
+    mode.add_argument(
+        "--cookie-env",
+        dest="login_cookie_env",
+        action="store_true",
+        help="Login using the li_at cookie in $LINKEDIN_LI_AT (keeps it out of argv).",
     )
     mode.add_argument(
         "--env", action="store_true", help="Login using credentials from env / .env."
