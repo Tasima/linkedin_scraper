@@ -1,177 +1,198 @@
 # LinkedIn Scraper
 
-[![PyPI version](https://badge.fury.io/py/linkedin-scraper.svg)](https://badge.fury.io/py/linkedin-scraper)
+[![Tests](https://github.com/Tasima/linkedin_scraper/actions/workflows/tests.yml/badge.svg)](https://github.com/Tasima/linkedin_scraper/actions/workflows/tests.yml)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-Async LinkedIn scraper built with Playwright for extracting profile, company, and job data from LinkedIn.
+Async LinkedIn scraper built with Playwright for extracting profile, company, post, and job data from LinkedIn, usable as a Python library or as a JSON-emitting command-line tool.
 
-## ⚠️ Breaking Changes in v3.0.0
+> **This is a fork of [joeyism/linkedin_scraper](https://github.com/joeyism/linkedin_scraper)** (based on upstream v3.1.4) with additional bug fixes and CI. See [What's different in this fork](#whats-different-in-this-fork).
 
-**Version 3.0.0 introduces breaking changes and is NOT backwards compatible with previous versions.**
+## What's different in this fork
 
-### What Changed:
-- **Playwright instead of Selenium** - Complete rewrite using Playwright for better performance and reliability
-- **Async/await throughout** - All methods are now async and require `await`
-- **New package structure** - Imports have changed (e.g., `from linkedin_scraper import PersonScraper`)
-- **Updated data models** - Using Pydantic models instead of simple objects
-- **Different API** - Method signatures and return types have changed
+Fixes on top of upstream 3.1.4, each covered by a regression test in `tests/test_review_fixes.py`:
 
-### Migration Guide:
+- **`feed` no longer aborts on normal job titles.** Block-page detection used substring matching, so titles like "Product Design Intern" ("sign in") or "Catalog Integration" ("log in") ended the run with an auth error. It now only inspects responses that contain no job cards.
+- **No false rate-limit errors from page content.** A job description or profile mentioning "rate limiting" raised `RateLimitError`. The text check now applies only to short, error-like pages.
+- **Profile URLs without a trailing slash work.** `https://www.linkedin.com/in/someone` previously produced empty experience/education/interests/accomplishments.
+- **Correct errors and exit codes for `person`.** An expired session now exits `3` and a rate limit exits `4` (previously both exited `7`); `PersonScraper` re-raises `AuthenticationError`/`RateLimitError` instead of wrapping them.
+- **Rate limits stop a profile scrape.** Section scrapers no longer swallow rate-limit errors and keep loading pages.
+- **Overlapping `feed` searches keep paging.** A page of jobs already collected by an earlier search no longer ends the current search.
+- **Python 3.8 imports again**, matching `requires-python >=3.8`.
+- `--version` reports the real version, `safe_click` actually retries, and job `company_linkedin_url` is always an absolute company URL.
+- **CI**: the test suite runs on Python 3.8, 3.11 and 3.13 for every push and pull request.
 
-**Before (v2.x with Selenium):**
-```python
-from linkedin_scraper import Person
+## Installation
 
-person = Person("https://linkedin.com/in/username", driver=driver)
-print(person.name)
-```
+Install this fork directly from GitHub:
 
-**After (v3.0+ with Playwright):**
-```python
-import asyncio
-from linkedin_scraper import BrowserManager, PersonScraper
-
-async def main():
-    async with BrowserManager() as browser:
-        await browser.load_session("session.json")
-        scraper = PersonScraper(browser.page)
-        person = await scraper.scrape("https://linkedin.com/in/username")
-        print(person.name)
-
-asyncio.run(main())
-```
-
-**If you need the old Selenium-based version:**
 ```bash
-pip install linkedin-scraper==2.11.2
+pip install git+https://github.com/Tasima/linkedin_scraper.git
+playwright install chromium
 ```
+
+> `pip install linkedin-scraper` installs upstream's PyPI release, which does **not** include the fixes above.
+
+For development:
+
+```bash
+git clone https://github.com/Tasima/linkedin_scraper.git
+cd linkedin_scraper
+pip install -e . pytest pytest-asyncio
+playwright install chromium
+```
+
 ## Quick Testing
 
-To test that this works, you can clone this repo, install dependencies with
+After installing, create a session and run the samples:
+
+```bash
+python samples/create_session.py
+python samples/scrape_company.py
+python samples/scrape_person.py
 ```
-git clone https://github.com/joeyism/linkedin_scraper.git
-cd linkedin_scraper
-pip3 install -e .
-```
-then run
-```
-python3 samples/create_session.py
-python3 samples/scrape_company.py
-python3 samples/scrape_person.py
-```
-and you will see the scraping in action.
 
 ---
 
 ## Features
 
-- **Person Profiles** - Scrape comprehensive profile information
-  - Basic info (name, headline, location, about)
-  - Work experience with details
-  - Education history
-  - Skills and accomplishments
-  
-- **Company Pages** - Extract company information
-  - Company overview and details
-  - Industry and size
-  - Headquarters location
-  
-- **Company Posts** - Scrape posts from company pages
-  - Post content and text
-  - Reactions, comments, reposts counts
-  - Posted date and images
-  
-- **Job Listings** - Scrape job postings
-  - Job details and requirements
-  - Company information
-  - Application links
+- **Person Profiles** — name, location, about, open-to-work status, experience, education, interests, accomplishments (certifications, honors, publications, patents, courses, projects, languages, organizations), and contact info
+- **Company Pages** — overview, website, industry, size, headquarters, type, founded year, specialties
+- **Company Posts** — post text, reactions/comments/reposts counts, posted date, images
+- **Jobs** — single postings, keyword/location search, and a time-windowed, deduplicated **job feed** across multiple saved searches
+- **CLI** — `linkedin-scraper` command with pure-JSON stdout, JSON Schema output, and semantic exit codes
+- **Async/Await**, **Pydantic models**, **progress callbacks**, and **session reuse**
 
-- **Async/Await** - Modern async Python with Playwright
-- **Type Safety** - Full Pydantic models for all data
-- **Progress Callbacks** - Track scraping progress
-- **Session Management** - Reuse authenticated sessions
+## Command-line interface
 
-## Installation
+Installing the package provides a `linkedin-scraper` command (also available as `python -m linkedin_scraper`). Every command prints **pure JSON on stdout**; errors, hints and `--verbose` progress go to stderr. Run `linkedin-scraper <command> --help` for full details.
+
+### Typical workflow
 
 ```bash
-pip install linkedin-scraper
+# 1. Check whether the resolved session/cookie is logged in
+linkedin-scraper auth status
+
+# 2. If not, create a session file (default: ./linkedin_session.json)
+linkedin-scraper auth login --cookie "$LINKEDIN_LI_AT"   # li_at cookie from your browser
+linkedin-scraper auth login --env                        # LINKEDIN_EMAIL / LINKEDIN_PASSWORD
+linkedin-scraper auth login --manual --timeout 300       # opens a browser for login/2FA
+
+# 3. Inspect output fields offline
+linkedin-scraper schema person
+
+# 4. Scrape
+linkedin-scraper person https://www.linkedin.com/in/williamhgates/ -o gates.json
+linkedin-scraper company https://www.linkedin.com/company/microsoft/ --compact
+linkedin-scraper posts https://www.linkedin.com/company/microsoft/ --limit 5
+linkedin-scraper job https://www.linkedin.com/jobs/view/4457057735/
+linkedin-scraper jobs "software engineer" --location "Toronto" --limit 5 --details
 ```
 
-### Install Playwright browsers:
+### Job feed
+
+`feed` runs one or more saved searches, pages through results newest-first, keeps postings inside a time window, deduplicates by posting id, and prints one flat JSON array of `{title, url, company, location, postedAt, description}`.
 
 ```bash
-playwright install chromium
+linkedin-scraper feed --search "software engineer @ Toronto" --since-hours 24
+linkedin-scraper feed --search-file saved_searches.json --since-days 7 --max-results 100
+linkedin-scraper feed --search "ml engineer" --since 2026-11-25 --timeout 300 --compact -o feed.json
 ```
 
-## Quick Start
+`--search-file` accepts `["kw @ loc", ...]`, `[{"keywords": ..., "location": ...}]`, or `{"searches": [...]}`. `postedAt` is the posting's original date (day resolution). If the run stops early on `--timeout`, `--max-results` or `--max-pages`, stdout still holds the partial array, stderr gets `{"partial": true, "reason": ..., "count": N}`, and the exit code is `8`.
 
-### Basic Usage
+### Auth precedence (first match wins)
+
+1. `--session PATH`
+2. `$LINKEDIN_SESSION_PATH`
+3. `--cookie LI_AT`
+4. `$LINKEDIN_LI_AT`
+5. `./linkedin_session.json`
+6. `~/.config/linkedin-scraper/session.json`
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| 0 | Success (for `feed`: complete run, including zero matches) |
+| 2 | Invalid arguments, missing explicit session file, or malformed URL |
+| 3 | Authentication / challenge (missing or expired session, authwall, checkpoint) |
+| 4 | Rate limit or CAPTCHA (`suggested_wait_seconds` in the JSON error) |
+| 5 | `ProfileNotFoundError` / `ElementNotFoundError` |
+| 6 | Network error or missing Playwright Chromium |
+| 7 | Scraping/parse failure (DOM changed; try `--headed`) |
+| 8 | Partial `feed` run |
+
+Pass `--json-error` to get errors as JSON objects (`{error_type, message, hint, ...}`) on stderr; `feed` always does this.
+
+## Library usage
+
+### Person
 
 ```python
 import asyncio
 from linkedin_scraper import BrowserManager, PersonScraper
 
 async def main():
-    # Initialize browser
     async with BrowserManager(headless=False) as browser:
-        # Load authenticated session
-        await browser.load_session("session.json")
-        
-        # Create scraper
+        await browser.load_session("linkedin_session.json")
+
         scraper = PersonScraper(browser.page)
-        
-        # Scrape a profile
-        person = await scraper.scrape("https://linkedin.com/in/williamhgates/")
-        
-        # Access data
+        person = await scraper.scrape("https://www.linkedin.com/in/williamhgates/")
+
         print(f"Name: {person.name}")
-        print(f"Headline: {person.headline}")
         print(f"Location: {person.location}")
+        print(f"Open to work: {person.open_to_work}")
+        print(f"Current role: {person.job_title} at {person.company}")
         print(f"Experiences: {len(person.experiences)}")
         print(f"Education: {len(person.educations)}")
 
 asyncio.run(main())
 ```
 
-### Company Scraping
+### Company
 
 ```python
-from linkedin_scraper import CompanyScraper
+import asyncio
+from linkedin_scraper import BrowserManager, CompanyScraper
 
 async def scrape_company():
     async with BrowserManager(headless=False) as browser:
-        await browser.load_session("session.json")
-        
+        await browser.load_session("linkedin_session.json")
+
         scraper = CompanyScraper(browser.page)
-        company = await scraper.scrape("https://linkedin.com/company/microsoft/")
-        
+        company = await scraper.scrape("https://www.linkedin.com/company/microsoft/")
+
         print(f"Company: {company.name}")
         print(f"Industry: {company.industry}")
         print(f"Size: {company.company_size}")
-        print(f"About: {company.about_us[:200]}...")
+        print(f"About: {(company.about_us or '')[:200]}...")
 
 asyncio.run(scrape_company())
 ```
 
-### Job Scraping
+### Job search and job details
+
+`JobSearchScraper.search()` returns a list of job URLs; pass each to `JobScraper` for details.
 
 ```python
-from linkedin_scraper import JobSearchScraper
+import asyncio
+from linkedin_scraper import BrowserManager, JobScraper, JobSearchScraper
 
 async def search_jobs():
     async with BrowserManager(headless=False) as browser:
-        await browser.load_session("session.json")
-        
-        scraper = JobSearchScraper(browser.page)
-        jobs = await scraper.search(
+        await browser.load_session("linkedin_session.json")
+
+        urls = await JobSearchScraper(browser.page).search(
             keywords="Python Developer",
             location="San Francisco",
-            limit=10
+            limit=10,
         )
-        
-        for job in jobs:
-            print(f"{job.title} at {job.company}")
+
+        job_scraper = JobScraper(browser.page)
+        for url in urls:
+            job = await job_scraper.scrape(url)
+            print(f"{job.job_title} at {job.company}")
             print(f"Location: {job.location}")
             print(f"Link: {job.linkedin_url}")
             print("---")
@@ -179,26 +200,52 @@ async def search_jobs():
 asyncio.run(search_jobs())
 ```
 
-### Company Posts Scraping
+### Job feed
 
 ```python
+import asyncio
+from datetime import datetime, timezone
+from linkedin_scraper import BrowserManager, JobFeedScraper, SavedSearch
+from linkedin_scraper.scrapers import resolve_cutoff
+
+async def job_feed():
+    async with BrowserManager() as browser:
+        await browser.load_session("linkedin_session.json")
+
+        cutoff = resolve_cutoff(datetime.now(timezone.utc), since_hours=24)
+        result = await JobFeedScraper(browser.page).collect(
+            [SavedSearch("software engineer", "Toronto"), SavedSearch("data engineer")],
+            cutoff,
+            max_results=50,
+        )
+
+        for item in result.items:  # flat dicts, newest first
+            print(item["postedAt"], item.get("title"), item["url"])
+        if result.partial:
+            print("Stopped early:", result.reason)
+
+asyncio.run(job_feed())
+```
+
+### Company posts
+
+```python
+import asyncio
 from linkedin_scraper import BrowserManager, CompanyPostsScraper
 
 async def scrape_company_posts():
     async with BrowserManager(headless=False) as browser:
-        await browser.load_session("session.json")
-        
-        scraper = CompanyPostsScraper(browser.page)
-        posts = await scraper.scrape(
-            "https://linkedin.com/company/microsoft/",
-            limit=10
+        await browser.load_session("linkedin_session.json")
+
+        posts = await CompanyPostsScraper(browser.page).scrape(
+            "https://www.linkedin.com/company/microsoft/",
+            limit=10,
         )
-        
+
         for post in posts:
             print(f"Posted: {post.posted_date}")
-            print(f"Text: {post.text[:200]}...")
+            print(f"Text: {(post.text or '')[:200]}...")
             print(f"Reactions: {post.reactions_count}")
-            print(f"Comments: {post.comments_count}")
             print(f"URL: {post.linkedin_url}")
             print("---")
 
@@ -207,137 +254,139 @@ asyncio.run(scrape_company_posts())
 
 ## Authentication
 
-LinkedIn requires authentication. You need to create a session file first:
+LinkedIn requires authentication. The simplest route is the CLI (`linkedin-scraper auth login ...`, above). From Python:
 
-### Option 1: Manual Login Script
+### Manual login (supports 2FA/CAPTCHA)
 
 ```python
+import asyncio
 from linkedin_scraper import BrowserManager, wait_for_manual_login
 
 async def create_session():
     async with BrowserManager(headless=False) as browser:
-        # Navigate to LinkedIn
         await browser.page.goto("https://www.linkedin.com/login")
-        
-        # Wait for manual login (opens browser)
         print("Please log in to LinkedIn...")
-        await wait_for_manual_login(browser.page, timeout=300)
-        
-        # Save session
-        await browser.save_session("session.json")
-        print("✓ Session saved!")
+        await wait_for_manual_login(browser.page, timeout=300_000)  # milliseconds
+        await browser.save_session("linkedin_session.json")
 
 asyncio.run(create_session())
 ```
 
-### Option 2: Programmatic Login
+### Credentials
 
 ```python
-from linkedin_scraper import BrowserManager, login_with_credentials
+import asyncio
 import os
+from linkedin_scraper import BrowserManager, login_with_credentials
 
 async def login():
     async with BrowserManager(headless=False) as browser:
-        # Login with credentials
         await login_with_credentials(
             browser.page,
-            username=os.getenv("LINKEDIN_EMAIL"),
-            password=os.getenv("LINKEDIN_PASSWORD")
+            email=os.getenv("LINKEDIN_EMAIL"),
+            password=os.getenv("LINKEDIN_PASSWORD"),
         )
-        
-        # Save session for reuse
-        await browser.save_session("session.json")
+        await browser.save_session("linkedin_session.json")
 
 asyncio.run(login())
 ```
 
-## Progress Tracking
+If `email`/`password` are omitted, `LINKEDIN_EMAIL` (or `LINKEDIN_USERNAME`) and `LINKEDIN_PASSWORD` are read from the environment or a `.env` file.
 
-Track scraping progress with callbacks:
+### li_at cookie
 
 ```python
-from linkedin_scraper import ConsoleCallback, PersonScraper
+import os
+from linkedin_scraper import BrowserManager, login_with_cookie
 
-async def scrape_with_progress():
-    callback = ConsoleCallback()  # Prints progress to console
-    
-    async with BrowserManager(headless=False) as browser:
-        await browser.load_session("session.json")
-        
-        scraper = PersonScraper(browser.page, callback=callback)
-        person = await scraper.scrape("https://linkedin.com/in/williamhgates/")
-
-asyncio.run(scrape_with_progress())
+async def cookie_login():
+    async with BrowserManager() as browser:
+        await login_with_cookie(browser.page, os.environ["LINKEDIN_LI_AT"])
+        await browser.save_session("linkedin_session.json")
 ```
 
-### Custom Callbacks
+## Progress tracking
 
 ```python
+from linkedin_scraper import BrowserManager, ConsoleCallback, PersonScraper
+
+async def scrape_with_progress():
+    async with BrowserManager(headless=False) as browser:
+        await browser.load_session("linkedin_session.json")
+        scraper = PersonScraper(browser.page, callback=ConsoleCallback())
+        await scraper.scrape("https://www.linkedin.com/in/williamhgates/")
+```
+
+Other built-ins: `SilentCallback`, `JSONLogCallback(path)`, and `MultiCallback(*callbacks)`.
+
+### Custom callbacks
+
+```python
+from typing import Any
 from linkedin_scraper import ProgressCallback
 
 class MyCallback(ProgressCallback):
-    async def on_start(self, scraper_type: str, url: str):
-        print(f"Starting {scraper_type} scraping: {url}")
-    
-    async def on_progress(self, message: str, percent: int):
+    async def on_start(self, scraper_type: str, url: str) -> None:
+        print(f"Starting {scraper_type}: {url}")
+
+    async def on_progress(self, message: str, percent: int) -> None:
         print(f"[{percent}%] {message}")
-    
-    async def on_complete(self, scraper_type: str, url: str):
-        print(f"Completed {scraper_type}: {url}")
-    
-    async def on_error(self, error: Exception):
+
+    async def on_complete(self, scraper_type: str, result: Any) -> None:
+        print(f"Completed {scraper_type}")
+
+    async def on_error(self, error: Exception) -> None:
         print(f"Error: {error}")
 ```
 
-## Data Models
+## Data models
 
-All scraped data is returned as Pydantic models:
-
-### Person
+Scraped entities (`Person`, `Company`, `Job`, `Post`, `JobFeedItem`) are Pydantic v2 models with `to_dict()` and `to_json()`. Two results are not models: `JobSearchScraper.search()` returns a list of URL strings, and `JobFeedScraper.collect()` returns a `FeedResult` dataclass whose `items` are plain dicts (already serialised `JobFeedItem`s) alongside `reason`, `partial`, `warnings` and `pages_fetched`. The authoritative field list is `linkedin-scraper schema <person|company|post|job|feed|all>`; summary:
 
 ```python
 class Person(BaseModel):
-    name: str
-    headline: Optional[str]
+    linkedin_url: str
+    name: Optional[str]
     location: Optional[str]
     about: Optional[str]
-    linkedin_url: str
-    experiences: List[Experience]
-    educations: List[Education]
-    skills: List[str]
-    accomplishments: Optional[Accomplishment]
-```
+    open_to_work: bool
+    experiences: List[Experience]        # position_title, institution_name, linkedin_url,
+                                         # from_date, to_date, duration, location, description
+    educations: List[Education]          # institution_name, degree, linkedin_url, from_date, to_date, description
+    interests: List[Interest]            # name, category, linkedin_url
+    accomplishments: List[Accomplishment]  # category, title, issuer, issued_date,
+                                           # credential_id, credential_url, description
+    contacts: List[Contact]              # type, value, label
+    # convenience properties: person.company, person.job_title (most recent experience)
 
-### Company
-
-```python
 class Company(BaseModel):
-    name: str
-    industry: Optional[str]
-    company_size: Optional[str]
+    linkedin_url: str
+    name: Optional[str]
+    about_us: Optional[str]
+    website: Optional[str]
+    phone: Optional[str]
     headquarters: Optional[str]
     founded: Optional[str]
-    specialties: List[str]
-    about: Optional[str]
-    linkedin_url: str
-```
+    industry: Optional[str]
+    company_type: Optional[str]
+    company_size: Optional[str]
+    specialties: Optional[str]
+    headcount: Optional[int]
+    showcase_pages: List[CompanySummary]
+    affiliated_companies: List[CompanySummary]
+    employees: List[Employee]
 
-### Job
-
-```python
 class Job(BaseModel):
-    title: str
-    company: str
-    location: Optional[str]
-    description: Optional[str]
-    employment_type: Optional[str]
-    seniority_level: Optional[str]
     linkedin_url: str
-```
+    job_title: Optional[str]
+    company: Optional[str]
+    company_linkedin_url: Optional[str]
+    location: Optional[str]
+    posted_date: Optional[str]
+    applicant_count: Optional[str]
+    job_description: Optional[str]
+    benefits: Optional[str]
 
-### Post
-
-```python
 class Post(BaseModel):
     linkedin_url: Optional[str]
     urn: Optional[str]
@@ -347,71 +396,83 @@ class Post(BaseModel):
     comments_count: Optional[int]
     reposts_count: Optional[int]
     image_urls: List[str]
+    video_url: Optional[str]
+    article_url: Optional[str]
+
+class JobFeedItem(BaseModel):  # one entry of the `feed` output; None fields are omitted
+    title: Optional[str]
+    url: str
+    company: Optional[str]
+    location: Optional[str]
+    postedAt: Optional[str]
+    description: Optional[str]
 ```
 
-## Advanced Usage
+## Advanced usage
 
-### Browser Configuration
+### Browser configuration
 
 ```python
 browser = BrowserManager(
-    headless=False,  # Show browser window
-    slow_mo=100,     # Slow down operations (ms)
+    headless=False,      # show the browser window
+    slow_mo=100,         # slow down operations (ms)
     viewport={"width": 1920, "height": 1080},
-    user_agent="Custom User Agent"
+    user_agent="Custom User Agent",
+    engine="chromium",   # or "firefox" / "webkit"
+    stealth=True,        # basic anti-bot-detection patches (default)
 )
 ```
 
-### Error Handling
+### Error handling
 
 ```python
-from linkedin_scraper import (
-    AuthenticationError,
-    RateLimitError,
-    ProfileNotFoundError
-)
+from linkedin_scraper import AuthenticationError, RateLimitError, ScrapingError
 
 try:
     person = await scraper.scrape(url)
 except AuthenticationError:
     print("Not logged in - session expired")
-except RateLimitError:
-    print("Rate limited by LinkedIn")
-except ProfileNotFoundError:
-    print("Profile not found or private")
+except RateLimitError as e:
+    print(f"Rate limited; wait ~{e.suggested_wait_time}s")
+except ScrapingError as e:
+    print(f"Scrape failed (page structure may have changed): {e}")
 ```
 
-## Best Practices
+`PersonScraper.scrape()` raises `AuthenticationError` and `RateLimitError` unchanged and wraps any other failure in `ScrapingError`.
 
-1. **Rate Limiting** - Add delays between requests
-   ```python
-   import asyncio
-   await asyncio.sleep(2)  # 2 second delay
-   ```
+## Development
 
-2. **Session Reuse** - Save and reuse sessions to avoid frequent logins
+```bash
+pip install -e . pytest pytest-asyncio
+playwright install chromium
+pytest
+```
 
-3. **Error Handling** - Always handle exceptions (rate limits, auth errors, etc.)
+This is the same setup CI uses (`.github/workflows/tests.yml`). Tests marked `integration` need a logged-in `linkedin_session.json` in the repo root and skip without one. A few browser tests in `tests/test_browser.py` and `tests/test_auth.py` load google.com, example.com and linkedin.com, so they need network access. See [TESTING.md](TESTING.md) for more.
 
-4. **Headless Mode** - Use `headless=False` during development, `True` for production
+## Best practices
 
-5. **Respect LinkedIn** - Don't scrape aggressively, respect rate limits
+1. **Rate limiting** — space out requests (`await asyncio.sleep(2)`); a person scrape visits ~12 pages.
+2. **Session reuse** — save and reuse sessions instead of logging in each run.
+3. **Error handling** — handle `AuthenticationError` and `RateLimitError` explicitly.
+4. **Headless mode** — use `headless=False` (or `--headed`) if LinkedIn challenges headless runs.
+5. **Respect LinkedIn** — don't scrape aggressively.
 
 ## Requirements
 
 - Python 3.8+
-- Playwright
+- Playwright (with Chromium installed)
 - Pydantic 2.0+
-- aiofiles
-- python-dotenv (optional, for credentials)
+- lxml
+- python-dotenv (for `.env` credentials)
 
 ## License
 
-Apache License 2.0 - see [LICENSE](LICENSE) file for details.
+Apache License 2.0 — see [LICENSE](LICENSE).
 
 ## Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+Issues and pull requests are welcome on [this fork](https://github.com/Tasima/linkedin_scraper). Fixes that apply to upstream are worth proposing to [joeyism/linkedin_scraper](https://github.com/joeyism/linkedin_scraper) too.
 
 ## Disclaimer
 
@@ -419,6 +480,5 @@ This tool is for educational purposes only. Make sure to comply with LinkedIn's 
 
 ## Links
 
-- [GitHub Repository](https://github.com/joeyism/linkedin_scraper)
-- [Issue Tracker](https://github.com/joeyism/linkedin_scraper/issues)
-- [PyPI Package](https://pypi.org/project/linkedin-scraper/)
+- [This fork](https://github.com/Tasima/linkedin_scraper) · [Issues](https://github.com/Tasima/linkedin_scraper/issues)
+- [Upstream project](https://github.com/joeyism/linkedin_scraper) · [Upstream PyPI package](https://pypi.org/project/linkedin-scraper/)
