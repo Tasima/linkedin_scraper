@@ -1,0 +1,1268 @@
+<mxfile host="gen_drawio.py" type="device">
+  <diagram id="1-architecture-overview" name="1 Architecture overview">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="linkedin_scraper: architecture overview&lt;br&gt;&lt;font style='font-size:12px;font-weight:normal'&gt;Layers top to bottom; arrows point from caller to callee. Python callers enter at the Scrapers layer, shell/agent callers enter through the CLI.&lt;/font&gt;" style="text;html=1;fillColor=none;strokeColor=none;fontColor=#222222;fontSize=20;fontStyle=1;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="1400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="user" value="&lt;b&gt;Caller&lt;/b&gt;&lt;br&gt;shell · agent · Python script" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="560" y="70" width="260" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="pyapi" value="&lt;b&gt;Python API&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;linkedin_scraper/__init__.py re-exports&lt;br&gt;scrapers, models, core, callbacks&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="100" y="150" width="300" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="cli" value="&lt;b&gt;CLI layer&lt;/b&gt; (cli/, 1161 LOC)&lt;br&gt;&lt;font style='font-size:10px'&gt;parser.py: argparse subcommands&lt;br&gt;runner.py: run_command dispatch, auth, JSON out&lt;br&gt;session.py: auth-source precedence, URL validation&lt;br&gt;errors.py: exception → exit code + hint&lt;br&gt;callbacks.py: progress to stderr&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="860" y="130" width="400" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="stdout" value="&lt;b&gt;Output contract&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;stdout: JSON only&lt;br&gt;stderr: progress · errors · warnings&lt;br&gt;exit code 0–8, 130&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="1320" y="150" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e_user_pyapi" value="import" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=0;exitY=0.5;entryX=0.5;entryY=0;" edge="1" parent="1" source="user" target="pyapi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_user_cli" value="linkedin-scraper …" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" edge="1" parent="1" source="user" target="cli">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_cli_stdout" value="write_json_output" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="cli" target="stdout">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="scrapers_lane" value="Scrapers layer (scrapers/): one class per LinkedIn page type" style="shape=swimlane;html=1;startSize=26;horizontal=1;verticalAlign=top;fillColor=#d5e8d4;strokeColor=#82b366;swimlaneFillColor=#ffffff;fontStyle=1;fontColor=#222222;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="300" width="1360" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="base" value="&lt;b&gt;BaseScraper&lt;/b&gt; · base.py · 272 LOC&lt;br&gt;&lt;font style='font-size:10px'&gt;navigate_and_wait, scroll, safe_extract_text / safe_click,&lt;br&gt;ensure_logged_in, check_rate_limit&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="scrapers_lane">
+          <mxGeometry x="480" y="36" width="400" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="PersonScraper" value="&lt;b&gt;PersonScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;person.py · 1260 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="scrapers_lane">
+          <mxGeometry x="20" y="130" width="205" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_PersonScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=10;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="PersonScraper" target="base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="CompanyScraper" value="&lt;b&gt;CompanyScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;company.py · 270 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="scrapers_lane">
+          <mxGeometry x="242" y="130" width="205" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_CompanyScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=10;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="CompanyScraper" target="base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="CompanyPostsScraper" value="&lt;b&gt;CompanyPostsScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;company_posts.py · 350 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="scrapers_lane">
+          <mxGeometry x="464" y="130" width="205" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_CompanyPostsScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=10;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="CompanyPostsScraper" target="base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JobScraper" value="&lt;b&gt;JobScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;job.py · 387 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="scrapers_lane">
+          <mxGeometry x="686" y="130" width="205" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_JobScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=10;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="JobScraper" target="base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JobSearchScraper" value="&lt;b&gt;JobSearchScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;job_search.py · 175 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="scrapers_lane">
+          <mxGeometry x="908" y="130" width="205" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_JobSearchScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=10;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="JobSearchScraper" target="base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="JobFeedScraper" value="&lt;b&gt;JobFeedScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;job_feed.py · 658 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="scrapers_lane">
+          <mxGeometry x="1130" y="130" width="205" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="inh_JobFeedScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=10;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="JobFeedScraper" target="base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="scr_note" value="&lt;font style='font-size:10px'&gt;Contract: &lt;b&gt;Scraper(page, callback)&lt;/b&gt; → &lt;b&gt;await .scrape(url)&lt;/b&gt; returns a pydantic model. Two differ: JobSearchScraper.search → list[str] URLs; JobFeedScraper.collect → FeedResult.&lt;/font&gt;" style="text;html=1;fillColor=none;strokeColor=none;fontColor=#222222;whiteSpace=wrap;align=left;" vertex="1" parent="scrapers_lane">
+          <mxGeometry x="20" y="195" width="1320" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="e_pyapi_scrapers_lane" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=0.5;exitY=1;entryX=0.1;entryY=0;" edge="1" parent="1" source="pyapi" target="scrapers_lane">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_cli_scrapers_lane" value="scraper_factories" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=0.3;exitY=1;entryX=0.7;entryY=0;" edge="1" parent="1" source="cli" target="scrapers_lane">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="core_lane" value="Core layer (core/)" style="shape=swimlane;html=1;startSize=26;horizontal=1;verticalAlign=top;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#ffffff;fontStyle=1;fontColor=#222222;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="40" y="640" width="760" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="browser" value="&lt;b&gt;BrowserManager&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;browser.py · 308 LOC&lt;br&gt;Playwright lifecycle, stealth args,&lt;br&gt;save/load session JSON&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;" vertex="1" parent="core_lane">
+          <mxGeometry x="20" y="40" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="auth" value="&lt;b&gt;auth&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;auth.py · 331 LOC&lt;br&gt;login_with_cookie / credentials,&lt;br&gt;wait_for_manual_login, is_logged_in&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;" vertex="1" parent="core_lane">
+          <mxGeometry x="260" y="40" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="utils" value="&lt;b&gt;utils&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;utils.py · 305 LOC&lt;br&gt;retry_async, detect_rate_limit,&lt;br&gt;scroll, see-more, modal close&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;" vertex="1" parent="core_lane">
+          <mxGeometry x="510" y="40" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="exc" value="&lt;b&gt;exceptions&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;LinkedInScraperException + 6 subclasses (the CLI maps each to an exit code)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;" vertex="1" parent="core_lane">
+          <mxGeometry x="20" y="140" width="720" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="models_lane" value="Models layer (models/): pydantic v2" style="shape=swimlane;html=1;startSize=26;horizontal=1;verticalAlign=top;fillColor=#e1d5e7;strokeColor=#9673a6;swimlaneFillColor=#ffffff;fontStyle=1;fontColor=#222222;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="830" y="640" width="330" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="models_list" value="&lt;font style='font-size:11px'&gt;&lt;b&gt;Person&lt;/b&gt; (+ Experience, Education,&lt;br&gt;Contact, Accomplishment, Interest)&lt;br&gt;&lt;b&gt;Company&lt;/b&gt; (+ CompanySummary, Employee)&lt;br&gt;&lt;b&gt;Job&lt;/b&gt;, &lt;b&gt;JobFeedItem&lt;/b&gt;, &lt;b&gt;Post&lt;/b&gt;&lt;br&gt;&lt;i&gt;.to_dict() / .to_json() on top-level models&lt;/i&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;align=left;spacingLeft=8;" vertex="1" parent="models_lane">
+          <mxGeometry x="20" y="40" width="290" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="cb_lane" value="callbacks.py" style="shape=swimlane;html=1;startSize=26;horizontal=1;verticalAlign=top;fillColor=#ffe6cc;strokeColor=#d79b00;swimlaneFillColor=#ffffff;fontStyle=1;fontColor=#222222;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="640" width="210" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="cb_list" value="&lt;font style='font-size:11px'&gt;&lt;b&gt;ProgressCallback&lt;/b&gt; (ABC)&lt;br&gt;Console · Silent ·&lt;br&gt;JSONLog · Multi&lt;br&gt;+ cli StderrProgressCallback&lt;br&gt;&lt;br&gt;&lt;i&gt;on_start · on_progress ·&lt;br&gt;on_complete · on_error&lt;/i&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#222222;align=left;spacingLeft=6;" vertex="1" parent="cb_lane">
+          <mxGeometry x="15" y="40" width="180" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="e_scrapers_lane_core_lane" value="uses" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=0.2;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="scrapers_lane" target="core_lane">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_scrapers_lane_models_lane" value="returns" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=0.73;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="scrapers_lane" target="models_lane">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_scrapers_lane_cb_lane" value="progress" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;exitX=0.95;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="scrapers_lane" target="cb_lane">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_cli_core_lane" value="BrowserManager, auth, exceptions" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=1;exitY=0.85;entryX=0.8;entryY=0;" edge="1" parent="1" source="cli" target="core_lane">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1430" y="232" />
+              <mxPoint x="1430" y="600" />
+              <mxPoint x="648" y="600" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_cli_models_lane" value="schema command" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;exitX=1;exitY=0.95;entryX=0.8;entryY=0;" edge="1" parent="1" source="cli" target="models_lane">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1450" y="244" />
+              <mxPoint x="1450" y="615" />
+              <mxPoint x="1094" y="615" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="playwright" value="&lt;b&gt;Playwright + Chromium / Firefox / WebKit&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;external browser process&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="40" y="940" width="300" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="linkedin" value="&lt;b&gt;linkedin.com&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;authenticated pages + guest job-search fragment endpoint&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="400" y="940" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="files" value="&lt;b&gt;Local files&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;.env (LINKEDIN_EMAIL / PASSWORD)&lt;br&gt;linkedin_session.json · ~/.config/linkedin-scraper/session.json&lt;br&gt;--search-file JSON&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="830" y="940" width="420" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e_core_lane_playwright" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=0.2;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="core_lane" target="playwright">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_playwright_linkedin" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="playwright" target="linkedin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_core_lane_files" value="session / .env" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;exitX=0.9;exitY=1;entryX=0.3;entryY=0;" edge="1" parent="1" source="core_lane" target="files">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="2-module-dependencies" name="2 Module dependencies">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2000" pageHeight="1300" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Module dependency graph (generated from imports)&lt;br&gt;&lt;font style='font-size:12px;font-weight:normal'&gt;One box per module, with LOC. An edge A → B means A imports from B. Imports through a package __init__ are resolved to the defining submodule.&lt;/font&gt;" style="text;html=1;fillColor=none;strokeColor=none;fontColor=#222222;fontSize=20;fontStyle=1;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="1400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_entry" value="package entry" style="shape=swimlane;html=1;startSize=26;horizontal=1;verticalAlign=top;fillColor=#f5f5f5;strokeColor=#666666;swimlaneFillColor=#ffffff;fontStyle=1;fontColor=#222222;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="80" width="242" height="192" as="geometry" />
+        </mxCell>
+        <mxCell id="m_linkedin_scraper" value="&lt;b&gt;linkedin_scraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;105 LOC · re-exports only&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#222222;fontSize=11;dashed=1;" vertex="1" parent="lane_entry">
+          <mxGeometry x="16" y="36" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m___main" value="&lt;b&gt;__main__&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;6 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_entry">
+          <mxGeometry x="16" y="106" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_cli" value="cli/" style="shape=swimlane;html=1;startSize=26;horizontal=1;verticalAlign=top;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#ffffff;fontStyle=1;fontColor=#222222;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="300" y="80" width="468" height="262" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cli" value="&lt;b&gt;cli&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;40 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_cli">
+          <mxGeometry x="16" y="36" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cli_callbacks" value="&lt;b&gt;cli.callbacks&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;29 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_cli">
+          <mxGeometry x="16" y="106" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cli_errors" value="&lt;b&gt;cli.errors&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;87 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_cli">
+          <mxGeometry x="16" y="176" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cli_parser" value="&lt;b&gt;cli.parser&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;498 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_cli">
+          <mxGeometry x="242" y="36" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cli_runner" value="&lt;b&gt;cli.runner&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;408 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_cli">
+          <mxGeometry x="242" y="106" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_cli_session" value="&lt;b&gt;cli.session&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;99 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_cli">
+          <mxGeometry x="242" y="176" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_scrapers" value="scrapers/" style="shape=swimlane;html=1;startSize=26;horizontal=1;verticalAlign=top;fillColor=#d5e8d4;strokeColor=#82b366;swimlaneFillColor=#ffffff;fontStyle=1;fontColor=#222222;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="820" y="80" width="468" height="332" as="geometry" />
+        </mxCell>
+        <mxCell id="m_scrapers" value="&lt;b&gt;scrapers&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;24 LOC · re-exports only&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=11;dashed=1;" vertex="1" parent="lane_scrapers">
+          <mxGeometry x="16" y="36" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_scrapers_base" value="&lt;b&gt;scrapers.base&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;272 LOC · playwright&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_scrapers">
+          <mxGeometry x="16" y="106" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_scrapers_company" value="&lt;b&gt;scrapers.company&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;270 LOC · playwright&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_scrapers">
+          <mxGeometry x="16" y="176" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_scrapers_company_posts" value="&lt;b&gt;scrapers.company_posts&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;350 LOC · playwright&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_scrapers">
+          <mxGeometry x="16" y="246" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_scrapers_job" value="&lt;b&gt;scrapers.job&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;387 LOC · playwright&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_scrapers">
+          <mxGeometry x="242" y="36" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_scrapers_job_feed" value="&lt;b&gt;scrapers.job_feed&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;658 LOC · lxml, playwright&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_scrapers">
+          <mxGeometry x="242" y="106" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_scrapers_job_search" value="&lt;b&gt;scrapers.job_search&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;175 LOC · playwright&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_scrapers">
+          <mxGeometry x="242" y="176" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_scrapers_person" value="&lt;b&gt;scrapers.person&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;1260 LOC · playwright&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_scrapers">
+          <mxGeometry x="242" y="246" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_callbacks" value="callbacks" style="shape=swimlane;html=1;startSize=26;horizontal=1;verticalAlign=top;fillColor=#ffe6cc;strokeColor=#d79b00;swimlaneFillColor=#ffffff;fontStyle=1;fontColor=#222222;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="572" width="242" height="122" as="geometry" />
+        </mxCell>
+        <mxCell id="m_callbacks" value="&lt;b&gt;callbacks&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;162 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_callbacks">
+          <mxGeometry x="16" y="36" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_models" value="models/" style="shape=swimlane;html=1;startSize=26;horizontal=1;verticalAlign=top;fillColor=#e1d5e7;strokeColor=#9673a6;swimlaneFillColor=#ffffff;fontStyle=1;fontColor=#222222;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="300" y="572" width="242" height="402" as="geometry" />
+        </mxCell>
+        <mxCell id="m_models" value="&lt;b&gt;models&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;21 LOC · re-exports only&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;fontSize=11;dashed=1;" vertex="1" parent="lane_models">
+          <mxGeometry x="16" y="36" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_models_company" value="&lt;b&gt;models.company&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;80 LOC · pydantic&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_models">
+          <mxGeometry x="16" y="106" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_models_job" value="&lt;b&gt;models.job&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;79 LOC · pydantic&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_models">
+          <mxGeometry x="16" y="176" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_models_person" value="&lt;b&gt;models.person&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;133 LOC · pydantic&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_models">
+          <mxGeometry x="16" y="246" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_models_post" value="&lt;b&gt;models.post&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;31 LOC · pydantic&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_models">
+          <mxGeometry x="16" y="316" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_core" value="core/" style="shape=swimlane;html=1;startSize=26;horizontal=1;verticalAlign=top;fillColor=#fff2cc;strokeColor=#d6b656;swimlaneFillColor=#ffffff;fontStyle=1;fontColor=#222222;rounded=1;arcSize=4;" vertex="1" parent="1">
+          <mxGeometry x="820" y="572" width="242" height="402" as="geometry" />
+        </mxCell>
+        <mxCell id="m_core" value="&lt;b&gt;core&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;61 LOC · re-exports only&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;fontSize=11;dashed=1;" vertex="1" parent="lane_core">
+          <mxGeometry x="16" y="36" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_core_auth" value="&lt;b&gt;core.auth&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;331 LOC · dotenv, playwright&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_core">
+          <mxGeometry x="16" y="106" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_core_browser" value="&lt;b&gt;core.browser&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;308 LOC · playwright&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_core">
+          <mxGeometry x="16" y="176" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_core_exceptions" value="&lt;b&gt;core.exceptions&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;39 LOC&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_core">
+          <mxGeometry x="16" y="246" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="m_core_utils" value="&lt;b&gt;core.utils&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;305 LOC · playwright&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;fontSize=11;" vertex="1" parent="lane_core">
+          <mxGeometry x="16" y="316" width="210" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m___main_m_cli" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#666666;opacity=55;endSize=6;" edge="1" parent="1" source="m___main" target="m_cli">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_m_cli_errors" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli" target="m_cli_errors">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_m_cli_parser" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli" target="m_cli_parser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_m_cli_runner" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli" target="m_cli_runner">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_callbacks_m_callbacks" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_callbacks" target="m_callbacks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_errors_m_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_errors" target="m_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_parser_m_linkedin_scraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_parser" target="m_linkedin_scraper">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_callbacks" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_callbacks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_cli_callbacks" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_cli_callbacks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_cli_errors" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_cli_errors">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_cli_session" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_cli_session">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_core_auth" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_core_auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_core_browser" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_core_browser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_models_company" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_models_company">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_models_job" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_models_job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_models_person" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_models_person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_models_post" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_models_post">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_scrapers_company" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_scrapers_company">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_scrapers_company_posts" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_scrapers_company_posts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_scrapers_job" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_scrapers_job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_scrapers_job_feed" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_scrapers_job_feed">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_scrapers_job_search" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_scrapers_job_search">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_runner_m_scrapers_person" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_runner" target="m_scrapers_person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_cli_session_m_cli_errors" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#6c8ebf;opacity=55;endSize=6;" edge="1" parent="1" source="m_cli_session" target="m_cli_errors">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_core_auth_m_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#d6b656;opacity=55;endSize=6;" edge="1" parent="1" source="m_core_auth" target="m_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_core_auth_m_core_utils" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#d6b656;opacity=55;endSize=6;" edge="1" parent="1" source="m_core_auth" target="m_core_utils">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_core_browser_m_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#d6b656;opacity=55;endSize=6;" edge="1" parent="1" source="m_core_browser" target="m_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_core_utils_m_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#d6b656;opacity=55;endSize=6;" edge="1" parent="1" source="m_core_utils" target="m_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_base_m_callbacks" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_base" target="m_callbacks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_base_m_core_auth" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_base" target="m_core_auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_base_m_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_base" target="m_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_base_m_core_utils" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_base" target="m_core_utils">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_company_m_callbacks" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_company" target="m_callbacks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_company_m_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_company" target="m_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_company_m_models_company" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_company" target="m_models_company">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_company_m_scrapers_base" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_company" target="m_scrapers_base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_company_posts_m_callbacks" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_company_posts" target="m_callbacks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_company_posts_m_models_post" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_company_posts" target="m_models_post">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_company_posts_m_scrapers_base" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_company_posts" target="m_scrapers_base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_job_m_callbacks" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_job" target="m_callbacks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_job_m_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_job" target="m_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_job_m_models_job" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_job" target="m_models_job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_job_m_scrapers_base" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_job" target="m_scrapers_base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_job_feed_m_callbacks" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_job_feed" target="m_callbacks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_job_feed_m_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_job_feed" target="m_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_job_feed_m_models_job" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_job_feed" target="m_models_job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_job_feed_m_scrapers_base" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_job_feed" target="m_scrapers_base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_job_feed_m_scrapers_job" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_job_feed" target="m_scrapers_job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_job_search_m_callbacks" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_job_search" target="m_callbacks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_job_search_m_scrapers_base" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_job_search" target="m_scrapers_base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_person_m_callbacks" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_person" target="m_callbacks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_person_m_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_person" target="m_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_person_m_models_person" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_person" target="m_models_person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_m_scrapers_person_m_scrapers_base" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;strokeColor=#82b366;opacity=55;endSize=6;" edge="1" parent="1" source="m_scrapers_person" target="m_scrapers_base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" value="Dashed boxes are package &lt;b&gt;__init__&lt;/b&gt; modules that only re-export names; their outgoing edges are omitted. Imports that go through them are drawn to the module that defines the name." style="shape=note;fontColor=#222222;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a060;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1360" y="80" width="300" height="110" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="3-classes" name="3 Classes">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="1900" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Class diagram (generated)&lt;br&gt;&lt;font style='font-size:12px;font-weight:normal'&gt;Hollow arrow: inherits. Filled diamond: contains (a pydantic field typed as another model). Dashed: the entry method returns this. Private methods are collapsed to a count.&lt;/font&gt;" style="text;html=1;fillColor=none;strokeColor=none;fontColor=#222222;fontSize=20;fontStyle=1;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="1400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="c_ProgressCallback" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;ProgressCallback&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;callbacks&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ on_start()&lt;br&gt;+ on_progress()&lt;br&gt;+ on_complete()&lt;br&gt;+ on_error()&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="280" y="80" width="200" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="c_ConsoleCallback" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;ConsoleCallback&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;callbacks&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ on_start()&lt;br&gt;+ on_progress()&lt;br&gt;+ on_complete()&lt;br&gt;+ on_error()&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="250" width="140" height="113" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_ConsoleCallback_c_ProgressCallback" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_ConsoleCallback" target="c_ProgressCallback">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_JSONLogCallback" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;JSONLogCallback&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;callbacks&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ on_start()&lt;br&gt;+ on_progress()&lt;br&gt;+ on_complete()&lt;br&gt;+ on_error()&lt;br&gt;&lt;i&gt;1 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="168" y="250" width="140" height="126" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_JSONLogCallback_c_ProgressCallback" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_JSONLogCallback" target="c_ProgressCallback">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_MultiCallback" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;MultiCallback&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;callbacks&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ on_start()&lt;br&gt;+ on_progress()&lt;br&gt;+ on_complete()&lt;br&gt;+ on_error()&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="316" y="250" width="140" height="113" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_MultiCallback_c_ProgressCallback" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_MultiCallback" target="c_ProgressCallback">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_SilentCallback" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;SilentCallback&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;callbacks&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="464" y="250" width="140" height="61" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_SilentCallback_c_ProgressCallback" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_SilentCallback" target="c_ProgressCallback">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_StderrProgressCallback" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;StderrProgressCallback&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;cli.callbacks&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ stream()&lt;br&gt;+ on_start()&lt;br&gt;+ on_progress()&lt;br&gt;+ on_complete()&lt;br&gt;+ on_error()&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="612" y="250" width="140" height="126" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_StderrProgressCallback_c_ProgressCallback" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_StderrProgressCallback" target="c_ProgressCallback">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_BaseScraper" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;BaseScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;scrapers.base&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ ensure_logged_in()&lt;br&gt;+ check_rate_limit()&lt;br&gt;+ scroll_page_to_bottom()&lt;br&gt;+ scroll_page_to_half()&lt;br&gt;+ scroll_element_into_view()&lt;br&gt;+ click_all_see_more_buttons()&lt;br&gt;+ close_modals()&lt;br&gt;+ safe_extract_text()&lt;br&gt;+ safe_click()&lt;br&gt;+ wait_for_navigation_complete()&lt;br&gt;+ navigate_and_wait()&lt;br&gt;+ … 5 more&lt;br&gt;&lt;i&gt;1 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="800" y="80" width="260" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="c_BrowserManager" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;BrowserManager&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;core.browser&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ start()&lt;br&gt;+ close()&lt;br&gt;+ new_page()&lt;br&gt;+ page()&lt;br&gt;+ context()&lt;br&gt;+ browser()&lt;br&gt;+ save_session()&lt;br&gt;+ load_session()&lt;br&gt;+ set_cookie()&lt;br&gt;+ is_authenticated()&lt;br&gt;+ is_authenticated()&lt;br&gt;&lt;i&gt;3 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1110" y="80" width="220" height="217" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_BaseScraper_c_ProgressCallback" value="self.callback" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;endArrow=open;exitX=0;exitY=0.3;entryX=1;entryY=0.5;" edge="1" parent="1" source="c_BaseScraper" target="c_ProgressCallback">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_BaseScraper_c_BrowserManager" value="self.page ← browser.page" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;endArrow=open;exitX=1;exitY=0.3;entryX=0;entryY=0.3;" edge="1" parent="1" source="c_BaseScraper" target="c_BrowserManager">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_LinkedInScraperException" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;LinkedInScraperException&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;core.exceptions&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1720" y="80" width="220" height="61" as="geometry" />
+        </mxCell>
+        <mxCell id="c_AuthenticationError" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;AuthenticationError&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;core.exceptions&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1370" y="210" width="145" height="61" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_AuthenticationError_c_LinkedInScraperException" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_AuthenticationError" target="c_LinkedInScraperException">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_ElementNotFoundError" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;ElementNotFoundError&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;core.exceptions&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1525" y="210" width="145" height="61" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_ElementNotFoundError_c_LinkedInScraperException" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_ElementNotFoundError" target="c_LinkedInScraperException">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_NetworkError" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;NetworkError&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;core.exceptions&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1680" y="210" width="145" height="61" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_NetworkError_c_LinkedInScraperException" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_NetworkError" target="c_LinkedInScraperException">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_ProfileNotFoundError" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;ProfileNotFoundError&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;core.exceptions&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1835" y="210" width="145" height="61" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_ProfileNotFoundError_c_LinkedInScraperException" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_ProfileNotFoundError" target="c_LinkedInScraperException">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_RateLimitError" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;RateLimitError&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;core.exceptions&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1990" y="210" width="145" height="61" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_RateLimitError_c_LinkedInScraperException" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_RateLimitError" target="c_LinkedInScraperException">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_ScrapingError" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;ScrapingError&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;core.exceptions&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="2145" y="210" width="145" height="61" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_ScrapingError_c_LinkedInScraperException" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_ScrapingError" target="c_LinkedInScraperException">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_CliUsageError" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;CliUsageError&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;cli.errors&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1370" y="350" width="200" height="61" as="geometry" />
+        </mxCell>
+        <mxCell id="c_AuthSource" value="&lt;font style='font-size:9px'&gt;«dataclass»&lt;br&gt;&lt;/font&gt;&lt;b&gt;AuthSource&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;cli.session&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;kind: str&lt;br&gt;value: str&lt;br&gt;—&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1600" y="350" width="200" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="c_CompanyPostsScraper" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;CompanyPostsScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;scrapers.company_posts&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ scrape()&lt;br&gt;&lt;i&gt;16 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="560" width="250" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_CompanyPostsScraper_c_BaseScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_CompanyPostsScraper" target="c_BaseScraper">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_CompanyScraper" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;CompanyScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;scrapers.company&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ scrape()&lt;br&gt;&lt;i&gt;4 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="310" y="560" width="250" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_CompanyScraper_c_BaseScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_CompanyScraper" target="c_BaseScraper">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_JobSearchScraper" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;JobSearchScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;scrapers.job_search&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ search()&lt;br&gt;&lt;i&gt;2 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="600" y="560" width="250" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_JobSearchScraper_c_BaseScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_JobSearchScraper" target="c_BaseScraper">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_JobScraper" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;JobScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;scrapers.job&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ scrape()&lt;br&gt;&lt;i&gt;9 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="890" y="560" width="250" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_JobScraper_c_BaseScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_JobScraper" target="c_BaseScraper">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_PersonScraper" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;PersonScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;scrapers.person&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ scrape()&lt;br&gt;&lt;i&gt;21 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="560" width="250" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_PersonScraper_c_BaseScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_PersonScraper" target="c_BaseScraper">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_JobFeedScraper" value="&lt;font style='font-size:9px'&gt;&lt;/font&gt;&lt;b&gt;JobFeedScraper&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;scrapers.job_feed&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;+ __init__()&lt;br&gt;+ collect()&lt;br&gt;&lt;i&gt;5 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1470" y="560" width="250" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_JobFeedScraper_c_BaseScraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=block;endFill=0;endSize=12;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="c_JobFeedScraper" target="c_BaseScraper">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_FeedResult" value="&lt;font style='font-size:9px'&gt;«dataclass»&lt;br&gt;&lt;/font&gt;&lt;b&gt;FeedResult&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;scrapers.job_feed&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;items: List[dict]&lt;br&gt;reason: Optional[str]&lt;br&gt;warnings: List[str]&lt;br&gt;pages_fetched: int&lt;br&gt;search_count: int&lt;br&gt;—&lt;br&gt;+ partial()&lt;br&gt;+ timed_out()&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1770" y="560" width="230" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="c_FeedCard" value="&lt;font style='font-size:9px'&gt;«dataclass»&lt;br&gt;&lt;/font&gt;&lt;b&gt;FeedCard&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;scrapers.job_feed&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;job_id: str&lt;br&gt;title: Optional[str]&lt;br&gt;company: Optional[str]&lt;br&gt;location: Optional[str]&lt;br&gt;posted_at: Optional[str]&lt;br&gt;posted_ts: Optional[datetime]&lt;br&gt;description: Optional[str]&lt;br&gt;—&lt;br&gt;+ url()&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="2020" y="560" width="230" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="c_SavedSearch" value="&lt;font style='font-size:9px'&gt;«dataclass»&lt;br&gt;&lt;/font&gt;&lt;b&gt;SavedSearch&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;scrapers.job_feed&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;keywords: str&lt;br&gt;location: Optional[str]&lt;br&gt;—&lt;br&gt;+ describe()&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="2020" y="760" width="230" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_FeedResult_c_FeedCard" value="items built from" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;" edge="1" parent="1" source="c_FeedResult" target="c_FeedCard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_JobFeedScraper_c_SavedSearch" value="collect(searches)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;exitX=1;exitY=0.85;entryX=0;entryY=0.5;" edge="1" parent="1" source="c_JobFeedScraper" target="c_SavedSearch">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1745" y="635" />
+              <mxPoint x="1745" y="810" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_c_JobFeedScraper_c_JobScraper" value="detail_scraper" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;endArrow=open;exitX=0.5;exitY=0;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_JobFeedScraper" target="c_JobScraper">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1595" y="530" />
+              <mxPoint x="1015" y="530" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="c_Company" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;Company&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.company&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;linkedin_url: str&lt;br&gt;name: Optional[str]&lt;br&gt;about_us: Optional[str]&lt;br&gt;website: Optional[str]&lt;br&gt;phone: Optional[str]&lt;br&gt;headquarters: Optional[str]&lt;br&gt;founded: Optional[str]&lt;br&gt;industry: Optional[str]&lt;br&gt;… +7 fields&lt;br&gt;—&lt;br&gt;+ validate_linkedin_url()&lt;br&gt;+ to_dict()&lt;br&gt;+ to_json()&lt;br&gt;&lt;i&gt;1 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="310" y="737" width="250" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_CompanyScraper_c_Company" value="scrape() → Company" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_CompanyScraper" target="c_Company">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_Job" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;Job&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.job&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;linkedin_url: str&lt;br&gt;job_title: Optional[str]&lt;br&gt;company: Optional[str]&lt;br&gt;company_linkedin_url: Optional[str]&lt;br&gt;location: Optional[str]&lt;br&gt;posted_date: Optional[str]&lt;br&gt;applicant_count: Optional[str]&lt;br&gt;job_description: Optional[str]&lt;br&gt;… +1 fields&lt;br&gt;—&lt;br&gt;+ validate_linkedin_url()&lt;br&gt;+ to_dict()&lt;br&gt;+ to_json()&lt;br&gt;&lt;i&gt;1 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="890" y="737" width="250" height="230" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_JobScraper_c_Job" value="scrape() → Job" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_JobScraper" target="c_Job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_JobFeedItem" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;JobFeedItem&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.job&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;title: Optional[str]&lt;br&gt;url: str&lt;br&gt;company: Optional[str]&lt;br&gt;location: Optional[str]&lt;br&gt;postedAt: Optional[str]&lt;br&gt;description: Optional[str]&lt;br&gt;—&lt;br&gt;+ to_dict()&lt;br&gt;+ to_json()&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1470" y="737" width="250" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="c_Person" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;Person&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.person&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;linkedin_url: str&lt;br&gt;name: Optional[str]&lt;br&gt;location: Optional[str]&lt;br&gt;about: Optional[str]&lt;br&gt;open_to_work: bool&lt;br&gt;experiences: List[Experience]&lt;br&gt;educations: List[Education]&lt;br&gt;interests: List[Interest]&lt;br&gt;… +2 fields&lt;br&gt;—&lt;br&gt;+ validate_linkedin_url()&lt;br&gt;+ to_dict()&lt;br&gt;+ to_json()&lt;br&gt;+ company()&lt;br&gt;+ job_title()&lt;br&gt;&lt;i&gt;1 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="737" width="250" height="256" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_PersonScraper_c_Person" value="scrape() → Person" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_PersonScraper" target="c_Person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_Post" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;Post&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.post&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;linkedin_url: Optional[str]&lt;br&gt;urn: Optional[str]&lt;br&gt;text: Optional[str]&lt;br&gt;posted_date: Optional[str]&lt;br&gt;reactions_count: Optional[int]&lt;br&gt;comments_count: Optional[int]&lt;br&gt;reposts_count: Optional[int]&lt;br&gt;image_urls: List[str]&lt;br&gt;… +2 fields&lt;br&gt;—&lt;br&gt;+ to_dict()&lt;br&gt;+ to_json()&lt;br&gt;&lt;i&gt;1 private helpers&lt;/i&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="20" y="737" width="250" height="217" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_CompanyPostsScraper_c_Post" value="scrape() → List[Post]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_CompanyPostsScraper" target="c_Post">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_FeedResult_c_JobFeedItem" value="items match schema" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;dashPattern=2 4;exitX=0.5;exitY=1;entryX=1;entryY=0.3;" edge="1" parent="1" source="c_FeedResult" target="c_JobFeedItem">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_CompanySummary" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;CompanySummary&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.company&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;linkedin_url: Optional[str]&lt;br&gt;name: Optional[str]&lt;br&gt;followers: Optional[str]&lt;br&gt;—&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="200" y="1083" width="205" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_Company_c_CompanySummary" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=none;startArrow=diamondThin;startFill=1;startSize=14;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_Company" target="c_CompanySummary">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_Employee" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;Employee&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.company&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;name: str&lt;br&gt;designation: Optional[str]&lt;br&gt;linkedin_url: Optional[str]&lt;br&gt;—&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="420" y="1083" width="205" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_Company_c_Employee" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=none;startArrow=diamondThin;startFill=1;startSize=14;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_Company" target="c_Employee">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_Accomplishment" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;Accomplishment&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.person&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;category: str&lt;br&gt;title: str&lt;br&gt;issuer: Optional[str]&lt;br&gt;issued_date: Optional[str]&lt;br&gt;credential_id: Optional[str]&lt;br&gt;credential_url: Optional[str]&lt;br&gt;description: Optional[str]&lt;br&gt;—&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="740" y="1083" width="205" height="152" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_Person_c_Accomplishment" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=none;startArrow=diamondThin;startFill=1;startSize=14;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_Person" target="c_Accomplishment">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_Contact" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;Contact&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.person&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;type: str&lt;br&gt;value: str&lt;br&gt;label: Optional[str]&lt;br&gt;—&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="960" y="1083" width="205" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_Person_c_Contact" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=none;startArrow=diamondThin;startFill=1;startSize=14;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_Person" target="c_Contact">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_Education" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;Education&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.person&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;institution_name: Optional[str]&lt;br&gt;degree: Optional[str]&lt;br&gt;linkedin_url: Optional[str]&lt;br&gt;from_date: Optional[str]&lt;br&gt;to_date: Optional[str]&lt;br&gt;description: Optional[str]&lt;br&gt;—&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1180" y="1083" width="205" height="139" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_Person_c_Education" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=none;startArrow=diamondThin;startFill=1;startSize=14;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_Person" target="c_Education">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_Experience" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;Experience&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.person&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;position_title: Optional[str]&lt;br&gt;institution_name: Optional[str]&lt;br&gt;linkedin_url: Optional[str]&lt;br&gt;from_date: Optional[str]&lt;br&gt;to_date: Optional[str]&lt;br&gt;duration: Optional[str]&lt;br&gt;location: Optional[str]&lt;br&gt;description: Optional[str]&lt;br&gt;—&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1400" y="1083" width="205" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_Person_c_Experience" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=none;startArrow=diamondThin;startFill=1;startSize=14;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_Person" target="c_Experience">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c_Interest" value="&lt;font style='font-size:9px'&gt;«pydantic»&lt;br&gt;&lt;/font&gt;&lt;b&gt;Interest&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;models.person&lt;/font&gt;&lt;hr size='1'&gt;&lt;div style='text-align:left;font-size:10px'&gt;name: str&lt;br&gt;category: str&lt;br&gt;linkedin_url: Optional[str]&lt;br&gt;—&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;verticalAlign=top;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1620" y="1083" width="205" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_Person_c_Interest" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;endArrow=none;startArrow=diamondThin;startFill=1;startSize=14;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="c_Person" target="c_Interest">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="4-cli-runtime-flow" name="4 CLI runtime flow">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2000" pageHeight="1500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="CLI request lifecycle: argv → JSON on stdout + exit code&lt;br&gt;&lt;font style='font-size:12px;font-weight:normal'&gt;cli/__init__.py:main → cli/runner.py:run_command. stdout carries only the JSON result; everything else goes to stderr.&lt;/font&gt;" style="text;html=1;fillColor=none;strokeColor=none;fontColor=#222222;fontSize=20;fontStyle=1;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="1400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="argv" value="&lt;b&gt;linkedin-scraper &amp;lt;cmd&amp;gt; …&lt;/b&gt;&lt;br&gt;console script → cli_entry()" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#333333;fontColor=#ffffff;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="780" y="70" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="main" value="&lt;b&gt;main(argv)&lt;/b&gt;&lt;br&gt;build_parser().parse_args()&lt;br&gt;&lt;font style='font-size:9px'&gt;feed ⇒ args.json_error = True&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="780" y="156" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e_argv_main" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="argv" target="main">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="run" value="&lt;b&gt;asyncio.run(run_command(args))&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;env/cwd/home, browser_factory, scraper_factories, auth_funcs injectable (tests)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="780" y="242" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e_main_run" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="main" target="run">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="dispatch" value="args.command?" style="shape=rhombus;perimeter=rhombusPerimeter;fontColor=#222222;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="850" y="330" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="e_run_dispatch" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="run" target="dispatch">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="schema" value="&lt;b&gt;schema&lt;/b&gt;&lt;br&gt;_SCHEMA_MODELS[model]&lt;br&gt;.model_json_schema()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="20" y="470" width="230" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="schema_out" value="write_json_output → exit 0&lt;br&gt;&lt;font style='font-size:9px'&gt;no browser, no auth&lt;/font&gt;" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#333333;fontColor=#ffffff;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="20" y="550" width="230" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="e_schema_schema_out" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="schema" target="schema_out">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dispatch_schema" value="schema" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="dispatch" target="schema">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="auth_dec" value="&lt;b&gt;_run_auth&lt;/b&gt;&lt;br&gt;auth_command?" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="280" y="470" width="300" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="status" value="&lt;b&gt;status&lt;/b&gt;: resolve_auth_source&lt;br&gt;none → {logged_in:false} exit 3" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="280" y="556" width="300" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e_auth_dec_status" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="auth_dec" target="status">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="status_b" value="BrowserManager → load_session + is_logged_in&lt;br&gt;or login_with_cookie" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="280" y="642" width="300" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e_status_status_b" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="status" target="status_b">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="status_o" value="JSON {logged_in, auth_source (cookie redacted), url}&lt;br&gt;exit 0 or 3" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#333333;fontColor=#ffffff;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="280" y="728" width="300" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e_status_b_status_o" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="status_b" target="status_o">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dispatch_auth_dec" value="auth" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="dispatch" target="auth_dec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="login" value="&lt;b&gt;login&lt;/b&gt;: default_session_save_path&lt;br&gt;(--session › $LINKEDIN_SESSION_PATH › ./linkedin_session.json)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="280" y="830" width="300" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="login_b" value="BrowserManager (headed if --manual)&lt;br&gt;--cookie → login_with_cookie&lt;br&gt;--env → login_with_credentials&lt;br&gt;else → wait_for_manual_login" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="280" y="930" width="300" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e_login_login_b" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="login" target="login_b">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="login_s" value="browser.save_session(path)&lt;br&gt;JSON {logged_in, mode, saved_session} exit 0" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#333333;fontColor=#ffffff;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="280" y="1030" width="300" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e_login_b_login_s" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="login_b" target="login_s">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_auth_dec_login" value="login" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="auth_dec" target="login">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="feed" value="&lt;b&gt;feed&lt;/b&gt; → _run_feed&lt;br&gt;&lt;font style='font-size:9px'&gt;see page 5&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="620" y="470" width="200" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dispatch_feed" value="feed" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="dispatch" target="feed">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="validate" value="&lt;b&gt;validate_target_url&lt;/b&gt;&lt;br&gt;person/company/posts/job&lt;br&gt;&lt;font style='font-size:9px'&gt;bad URL ⇒ CliUsageError before Playwright starts&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="860" y="470" width="360" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="resolve" value="&lt;b&gt;resolve_auth_source&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;none ⇒ AuthenticationError&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="860" y="562" width="360" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="e_validate_resolve" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="validate" target="resolve">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="browser" value="&lt;b&gt;async with BrowserManager(**_browser_kwargs)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;headless unless --headed; --engine; stealth unless --no-stealth&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="860" y="654" width="360" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="e_resolve_browser" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="resolve" target="browser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="apply" value="&lt;b&gt;_apply_auth&lt;/b&gt;&lt;br&gt;session ⇒ load_session · cookie ⇒ login_with_cookie" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="860" y="746" width="360" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="e_browser_apply" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="browser" target="apply">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="scrape" value="&lt;b&gt;scrapers[cmd](page, callback).scrape(url)&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:9px'&gt;jobs: JobSearchScraper.search(); --details ⇒ JobScraper per URL&lt;br&gt;callback: StderrProgressCallback if -v else SilentCallback&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="860" y="838" width="360" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="e_apply_scrape" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="apply" target="scrape">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="todict" value="model.to_dict()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="860" y="930" width="360" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="e_scrape_todict" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="scrape" target="todict">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="write" value="&lt;b&gt;write_json_output&lt;/b&gt;(result, -o, --compact) → exit 0" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#333333;fontColor=#ffffff;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="860" y="1022" width="360" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="e_todict_write" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="todict" target="write">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dispatch_validate" value="person · company · posts · job · jobs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="dispatch" target="validate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="except" value="&lt;b&gt;any exception&lt;/b&gt; escapes run_command" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontColor=#222222;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="1300" y="470" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="classify" value="&lt;b&gt;classify_error(exc)&lt;/b&gt; → (code, {error_type, message, hint})" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="1300" y="556" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e_except_classify" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="except" target="classify">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="emit" value="stderr: JSON if --json-error (always for feed)&lt;br&gt;else format_error_text" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#333333;fontColor=#ffffff;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1300" y="642" width="320" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e_classify_emit" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="classify" target="emit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_scrape_except" value="raises" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;strokeColor=#b85450;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="scrape" target="except">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1260" y="870" />
+              <mxPoint x="1260" y="498" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="exitcodes" value="&lt;b&gt;Exit codes (cli/errors.py)&lt;/b&gt;&lt;br&gt;0 OK · 1 other error · 2 usage (CliUsageError)&lt;br&gt;3 AuthenticationError · 4 RateLimitError&lt;br&gt;5 ProfileNotFound / ElementNotFound&lt;br&gt;6 NetworkError (incl. missing Playwright browser)&lt;br&gt;7 ScrapingError · 8 partial feed result&lt;br&gt;130 KeyboardInterrupt" style="shape=note;fontColor=#222222;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a060;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1300" y="760" width="320" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="precedence" value="&lt;b&gt;Auth source precedence (cli/session.py)&lt;/b&gt;&lt;br&gt;1 --session FILE (must exist)&lt;br&gt;2 $LINKEDIN_SESSION_PATH (must exist)&lt;br&gt;3 --cookie LI_AT&lt;br&gt;4 $LINKEDIN_LI_AT&lt;br&gt;5 ./linkedin_session.json&lt;br&gt;6 ~/.config/linkedin-scraper/session.json" style="shape=note;fontColor=#222222;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a060;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1660" y="470" width="300" height="150" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="5-job-feed-pipeline" name="5 Job feed pipeline">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2000" pageHeight="1600" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="feed: multi-search, time-windowed job collection&lt;br&gt;&lt;font style='font-size:12px;font-weight:normal'&gt;cli/runner.py:_run_feed → scrapers/job_feed.py:JobFeedScraper.collect. Uses LinkedIn's guest search fragment endpoint, sorted newest first.&lt;/font&gt;" style="text;html=1;fillColor=none;strokeColor=none;fontColor=#222222;fontSize=20;fontStyle=1;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="1400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="parse" value="&lt;b&gt;_parse_feed_searches&lt;/b&gt;&lt;br&gt;--search → parse_search_spec('KW@LOC')&lt;br&gt;--search-file → load_saved_searches(JSON)&lt;br&gt;dedupe on (keywords, location)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="20" y="80" width="330" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="cutoff" value="&lt;b&gt;resolve_cutoff&lt;/b&gt;&lt;br&gt;--since ISO › --since-hours › --since-days › default 24h" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="20" y="180" width="330" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e_parse_cutoff" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="parse" target="cutoff">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="auth" value="resolve_auth_source → BrowserManager → _apply_auth" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="20" y="280" width="330" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e_cutoff_auth" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="cutoff" target="auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="build" value="JobScraper (detail) + JobFeedScraper(detail_scraper=…)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="20" y="380" width="330" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e_auth_build" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="auth" target="build">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="for_search" value="&lt;b&gt;for search in searches&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="440" y="80" width="280" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="e_build_for_search" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="build" target="for_search">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="390" y="395" />
+              <mxPoint x="390" y="105" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="guards" value="&lt;b&gt;guards&lt;/b&gt; (checked before every page)&lt;br&gt;page_index ≥ max_pages ⇒ stop search (cap)&lt;br&gt;deadline passed ⇒ reason=timeout, stop all&lt;br&gt;len(collected) ≥ max_results ⇒ reason=max-results" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;strokeWidth=2;dashed=0;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="420" y="170" width="320" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e_for_search_guards" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="for_search" target="guards">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="url" value="&lt;b&gt;build_search_url&lt;/b&gt;&lt;br&gt;keywords, location, start, sortBy=DD, f_TPR=r&amp;lt;window s&amp;gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="410" y="310" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="fetch" value="&lt;b&gt;_fetch_page&lt;/b&gt; (page.goto + content)&lt;br&gt;&lt;font style='font-size:9px'&gt;failure ⇒ ScrapingError (or timeout)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="410" y="410" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e_url_fetch" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="url" target="fetch">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="blocked" value="&lt;b&gt;_check_blocked&lt;/b&gt; on page.url&lt;br&gt;login/authwall/checkpoint ⇒ AuthenticationError" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="410" y="510" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e_fetch_blocked" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="fetch" target="blocked">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="parse_frag" value="&lt;b&gt;parse_search_fragment&lt;/b&gt; (lxml)&lt;br&gt;li[data-entity-urn] → FeedCard(job_id, title, company, location,&lt;br&gt;posted_at from &amp;lt;time datetime&amp;gt;, else relative label)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="410" y="610" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e_blocked_parse_frag" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="blocked" target="parse_frag">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_guards_url" value="ok" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="guards" target="url">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="empty" value="&lt;b&gt;no cards?&lt;/b&gt;&lt;br&gt;_scan_blocked_text ⇒ Auth / RateLimitError&lt;br&gt;_classify_empty_response ⇒ ScrapingError if large page&lt;br&gt;else this search is done" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontColor=#222222;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="840" y="590" width="330" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="e_parse_frag_empty" value="0 cards" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="parse_frag" target="empty">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="card" value="&lt;b&gt;for card in cards&lt;/b&gt;&lt;br&gt;older than cutoff ⇒ skip&lt;br&gt;already collected ⇒ _merge_card" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="400" y="730" width="360" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="detail" value="&lt;b&gt;detail_scraper.scrape(card.url)&lt;/b&gt;&lt;br&gt;fills description (+ missing title/company/location)&lt;br&gt;&lt;font style='font-size:9px'&gt;RateLimit/Auth re-raised; other errors ⇒ warning&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="400" y="840" width="360" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e_card_detail" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="card" target="detail">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="next" value="&lt;b&gt;search finished?&lt;/b&gt;&lt;br&gt;whole page older than cutoff · no new ids · 0 raw cards&lt;br&gt;&lt;font style='font-size:9px'&gt;else start += raw_count, sleep page_delay&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#333333;strokeWidth=2;dashed=0;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="400" y="950" width="360" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="e_detail_next" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="detail" target="next">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_parse_frag_card" value="cards" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="parse_frag" target="card">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_next_guards" value="no: next page" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=1;exitY=0.3;entryX=1;entryY=0.5;dashed=1;" edge="1" parent="1" source="next" target="guards">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="800" y="914" />
+              <mxPoint x="800" y="220" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="allfail" value="≥3 detail attempts and all failed ⇒ ScrapingError" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontColor=#222222;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="900" y="920" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="finalize" value="&lt;b&gt;finalize_items&lt;/b&gt;: dedupe by job id, sort newest first, flat dicts" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="900" y="1010" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_allfail_finalize" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="allfail" target="finalize">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="result" value="&lt;b&gt;FeedResult&lt;/b&gt;(items, reason, warnings, pages_fetched, search_count)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;" vertex="1" parent="1">
+          <mxGeometry x="900" y="1100" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_finalize_result" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="finalize" target="result">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="emit" value="stderr: {warning} per warning&lt;br&gt;stdout: items JSON&lt;br&gt;reason set ⇒ stderr {partial, reason, count}, exit 8; else exit 0" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#333333;fontColor=#ffffff;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="900" y="1190" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="e_result_emit" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;" edge="1" parent="1" source="result" target="emit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_next_allfail" value="yes, and no searches left" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;exitX=1;exitY=0.75;entryX=0;entryY=0.5;" edge="1" parent="1" source="next" target="allfail">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_next_for_search" value="yes: next search" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;dashed=1;exitX=0;exitY=0.5;entryX=0;entryY=0.8;" edge="1" parent="1" source="next" target="for_search">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="380" y="930" />
+              <mxPoint x="380" y="120" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="why" value="&lt;b&gt;Why the guest endpoint&lt;/b&gt; (module docstring)&lt;br&gt;· honours the location filter&lt;br&gt;· exposes absolute dates via &amp;lt;time datetime&amp;gt;&lt;br&gt;· offset paging (start=), recency (f_TPR=), date sort (sortBy=DD)&lt;br&gt;&lt;br&gt;&lt;b&gt;Date semantics&lt;/b&gt;: postedAt is the original post date (end of day UTC), so a repost does not re-enter the window." style="shape=note;fontColor=#222222;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a060;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1200" y="80" width="380" height="200" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="6-tests-and-findings" name="6 Tests and findings">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2000" pageHeight="1400" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Test coverage map and scan findings (generated)&lt;br&gt;&lt;font style='font-size:12px;font-weight:normal'&gt;Edge = test file imports from module (resolved through package re-exports). Integration-marked counts come from @pytest.mark.integration.&lt;/font&gt;" style="text;html=1;fillColor=none;strokeColor=none;fontColor=#222222;fontSize=20;fontStyle=1;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="1400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_linkedin_scraper" value="linkedin_scraper &lt;font style='font-size:9px'&gt;(1 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="80" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm___main" value="__main__ &lt;font style='font-size:9px'&gt;(0 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#222222;fontSize=10;dashed=1;fontColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="760" y="114" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_callbacks" value="callbacks &lt;font style='font-size:9px'&gt;(0 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#222222;fontSize=10;dashed=1;fontColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="760" y="148" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_cli" value="cli &lt;font style='font-size:9px'&gt;(2 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="182" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_cli_callbacks" value="cli.callbacks &lt;font style='font-size:9px'&gt;(1 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="216" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_cli_errors" value="cli.errors &lt;font style='font-size:9px'&gt;(6 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="250" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_cli_parser" value="cli.parser &lt;font style='font-size:9px'&gt;(5 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="284" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_cli_runner" value="cli.runner &lt;font style='font-size:9px'&gt;(4 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="318" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_cli_session" value="cli.session &lt;font style='font-size:9px'&gt;(1 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="352" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_core" value="core &lt;font style='font-size:9px'&gt;(0 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;fontSize=10;dashed=1;fontColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="760" y="386" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_core_auth" value="core.auth &lt;font style='font-size:9px'&gt;(1 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="420" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_core_browser" value="core.browser &lt;font style='font-size:9px'&gt;(2 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="454" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_core_exceptions" value="core.exceptions &lt;font style='font-size:9px'&gt;(5 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="488" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_core_utils" value="core.utils &lt;font style='font-size:9px'&gt;(2 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="522" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_models" value="models &lt;font style='font-size:9px'&gt;(0 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;fontSize=10;dashed=1;fontColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="760" y="556" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_models_company" value="models.company &lt;font style='font-size:9px'&gt;(2 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="590" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_models_job" value="models.job &lt;font style='font-size:9px'&gt;(2 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="624" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_models_person" value="models.person &lt;font style='font-size:9px'&gt;(2 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="658" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_models_post" value="models.post &lt;font style='font-size:9px'&gt;(1 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="692" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_scrapers" value="scrapers &lt;font style='font-size:9px'&gt;(0 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=10;dashed=1;fontColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="760" y="726" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_scrapers_base" value="scrapers.base &lt;font style='font-size:9px'&gt;(1 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="760" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_scrapers_company" value="scrapers.company &lt;font style='font-size:9px'&gt;(2 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="794" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_scrapers_company_posts" value="scrapers.company_posts &lt;font style='font-size:9px'&gt;(1 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="828" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_scrapers_job" value="scrapers.job &lt;font style='font-size:9px'&gt;(2 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="862" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_scrapers_job_feed" value="scrapers.job_feed &lt;font style='font-size:9px'&gt;(2 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="896" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_scrapers_job_search" value="scrapers.job_search &lt;font style='font-size:9px'&gt;(1 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="930" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="tm_scrapers_person" value="scrapers.person &lt;font style='font-size:9px'&gt;(3 test files)&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#222222;fontSize=10;" vertex="1" parent="1">
+          <mxGeometry x="760" y="964" width="280" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_auth" value="&lt;b&gt;test_auth.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;5 tests, 1 integration, &lt;font color='#b85450'&gt;1 launch a browser unmarked&lt;/font&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="80" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_auth_tm_core_auth" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#d6b656;" edge="1" parent="1" source="t_test_auth" target="tm_core_auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_auth_tm_core_browser" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#d6b656;" edge="1" parent="1" source="t_test_auth" target="tm_core_browser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_browser" value="&lt;b&gt;test_browser.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;4 tests, &lt;font color='#b85450'&gt;4 launch a browser unmarked&lt;/font&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="124" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_browser_tm_core_browser" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#d6b656;" edge="1" parent="1" source="t_test_browser" target="tm_core_browser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_cli_auth" value="&lt;b&gt;test_cli_auth.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;4 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="168" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_auth_tm_cli_errors" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_auth" target="tm_cli_errors">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_auth_tm_cli_parser" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_auth" target="tm_cli_parser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_auth_tm_cli_runner" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_auth" target="tm_cli_runner">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_cli_callbacks" value="&lt;b&gt;test_cli_callbacks.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;1 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="212" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_callbacks_tm_cli_callbacks" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_callbacks" target="tm_cli_callbacks">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_cli_entrypoint" value="&lt;b&gt;test_cli_entrypoint.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;4 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="256" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_entrypoint_tm_cli" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_entrypoint" target="tm_cli">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_entrypoint_tm_cli_errors" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_entrypoint" target="tm_cli_errors">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_cli_errors" value="&lt;b&gt;test_cli_errors.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;6 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="300" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_errors_tm_cli_errors" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_errors" target="tm_cli_errors">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_errors_tm_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#d6b656;" edge="1" parent="1" source="t_test_cli_errors" target="tm_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_cli_parser" value="&lt;b&gt;test_cli_parser.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;5 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="344" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_parser_tm_cli_parser" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_parser" target="tm_cli_parser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_cli_runner" value="&lt;b&gt;test_cli_runner.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;3 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="388" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_runner_tm_cli_parser" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_runner" target="tm_cli_parser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_runner_tm_cli_runner" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_runner" target="tm_cli_runner">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_cli_scrapers" value="&lt;b&gt;test_cli_scrapers.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;4 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="432" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_scrapers_tm_cli_errors" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_scrapers" target="tm_cli_errors">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_scrapers_tm_cli_parser" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_scrapers" target="tm_cli_parser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_scrapers_tm_cli_runner" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_scrapers" target="tm_cli_runner">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_scrapers_tm_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#d6b656;" edge="1" parent="1" source="t_test_cli_scrapers" target="tm_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_scrapers_tm_models_company" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#9673a6;" edge="1" parent="1" source="t_test_cli_scrapers" target="tm_models_company">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_scrapers_tm_models_job" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#9673a6;" edge="1" parent="1" source="t_test_cli_scrapers" target="tm_models_job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_scrapers_tm_models_person" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#9673a6;" edge="1" parent="1" source="t_test_cli_scrapers" target="tm_models_person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_scrapers_tm_models_post" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#9673a6;" edge="1" parent="1" source="t_test_cli_scrapers" target="tm_models_post">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_cli_session" value="&lt;b&gt;test_cli_session.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;7 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="476" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_session_tm_cli_errors" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_session" target="tm_cli_errors">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_cli_session_tm_cli_session" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_cli_session" target="tm_cli_session">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_company_scraper" value="&lt;b&gt;test_company_scraper.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;5 tests, 3 integration&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="520" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_company_scraper_tm_models_company" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#9673a6;" edge="1" parent="1" source="t_test_company_scraper" target="tm_models_company">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_company_scraper_tm_scrapers_company" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_company_scraper" target="tm_scrapers_company">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_job_feed" value="&lt;b&gt;test_job_feed.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;23 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="564" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_job_feed_tm_cli" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_job_feed" target="tm_cli">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_job_feed_tm_cli_errors" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_job_feed" target="tm_cli_errors">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_job_feed_tm_cli_parser" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_job_feed" target="tm_cli_parser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_job_feed_tm_cli_runner" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#6c8ebf;" edge="1" parent="1" source="t_test_job_feed" target="tm_cli_runner">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_job_feed_tm_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#d6b656;" edge="1" parent="1" source="t_test_job_feed" target="tm_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_job_feed_tm_scrapers_job_feed" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_job_feed" target="tm_scrapers_job_feed">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_job_scraper" value="&lt;b&gt;test_job_scraper.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;4 tests, 2 integration&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="608" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_job_scraper_tm_models_job" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#9673a6;" edge="1" parent="1" source="t_test_job_scraper" target="tm_models_job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_job_scraper_tm_scrapers_job" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_job_scraper" target="tm_scrapers_job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_job_scraper_tm_scrapers_job_search" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_job_scraper" target="tm_scrapers_job_search">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_parsers" value="&lt;b&gt;test_parsers.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;10 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="652" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_parsers_tm_scrapers_company" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_parsers" target="tm_scrapers_company">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_parsers_tm_scrapers_company_posts" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_parsers" target="tm_scrapers_company_posts">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_parsers_tm_scrapers_person" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_parsers" target="tm_scrapers_person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_person_scraper" value="&lt;b&gt;test_person_scraper.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;7 tests, 5 integration&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="696" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_person_scraper_tm_models_person" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#9673a6;" edge="1" parent="1" source="t_test_person_scraper" target="tm_models_person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_person_scraper_tm_scrapers_person" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_person_scraper" target="tm_scrapers_person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_review_fixes" value="&lt;b&gt;test_review_fixes.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;10 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="740" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_review_fixes_tm_linkedin_scraper" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#666666;" edge="1" parent="1" source="t_test_review_fixes" target="tm_linkedin_scraper">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_review_fixes_tm_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#d6b656;" edge="1" parent="1" source="t_test_review_fixes" target="tm_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_review_fixes_tm_core_utils" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#d6b656;" edge="1" parent="1" source="t_test_review_fixes" target="tm_core_utils">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_review_fixes_tm_scrapers_base" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_review_fixes" target="tm_scrapers_base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_review_fixes_tm_scrapers_job" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_review_fixes" target="tm_scrapers_job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_review_fixes_tm_scrapers_job_feed" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_review_fixes" target="tm_scrapers_job_feed">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_review_fixes_tm_scrapers_person" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#82b366;" edge="1" parent="1" source="t_test_review_fixes" target="tm_scrapers_person">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="t_test_utils" value="&lt;b&gt;test_utils.py&lt;/b&gt; &lt;font style='font-size:9px'&gt;5 tests&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eeeeee;strokeColor=#999999;fontColor=#222222;fontSize=10;align=left;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="784" width="300" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_utils_tm_core_exceptions" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#d6b656;" edge="1" parent="1" source="t_test_utils" target="tm_core_exceptions">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_t_test_utils_tm_core_utils" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;labelBackgroundColor=#ffffff;fontColor=#333333;fontSize=10;edgeStyle=none;opacity=40;endSize=5;strokeColor=#d6b656;" edge="1" parent="1" source="t_test_utils" target="tm_core_utils">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="findings" value="&lt;b&gt;Scan findings&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;requirements.txt&lt;/b&gt; declares, never imported by the package: aiofiles, click, psycopg2-binary, py2neo, pyyaml, requests, sqlalchemy&lt;br&gt;&lt;br&gt;&lt;b&gt;pyproject.toml&lt;/b&gt; declares, never imported by the package: aiofiles, requests&lt;br&gt;&lt;br&gt;&lt;b&gt;Largest modules&lt;/b&gt;: scrapers.person 1260, scrapers.job_feed 658, cli.parser 498, cli.runner 408 (of 6218 package LOC)&lt;br&gt;&lt;br&gt;&lt;b&gt;No test file imports&lt;/b&gt;: __main__, callbacks&lt;br&gt;&lt;br&gt;&lt;b&gt;Tests that launch a real browser but are not marked integration&lt;/b&gt; (so &lt;code&gt;-m 'not integration'&lt;/code&gt; still needs Playwright's Chromium): test_auth.py (1), test_browser.py (4)&lt;br&gt;&lt;br&gt;&lt;b&gt;Third-party imports&lt;/b&gt;: dotenv, lxml, playwright, pydantic" style="shape=note;fontColor=#222222;whiteSpace=wrap;html=1;size=14;fillColor=#fffde7;strokeColor=#b0a060;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="80" width="520" height="420" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
