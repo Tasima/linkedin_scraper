@@ -4,6 +4,7 @@ Job scraper for LinkedIn.
 Extracts job posting information from LinkedIn job pages.
 """
 import logging
+import re
 from typing import Optional
 from playwright.async_api import Page
 
@@ -264,21 +265,26 @@ class JobScraper(BaseScraper):
         """Extract company LinkedIn URL."""
         card = await self._get_job_card()
         if card.get("companyUrl"):
-            return card["companyUrl"]
+            return self._normalize_company_url(card["companyUrl"])
 
         try:
             company_link = self.page.locator('a[href*="/company/"]').first
             if await company_link.count() > 0:
                 href = await company_link.get_attribute('href')
                 if href:
-                    if '?' in href:
-                        href = href.split('?')[0]
-                    if not href.startswith('http'):
-                        href = f"https://www.linkedin.com{href}"
-                    return href
+                    return self._normalize_company_url(href)
         except:
             pass
         return None
+
+    @staticmethod
+    def _normalize_company_url(href: str) -> str:
+        """Absolute company root URL without query, fragment or subpage."""
+        href = href.split('#')[0].split('?')[0]
+        href = re.sub(r'/(life|posts|jobs|about|home)/?$', '/', href)
+        if not href.startswith('http'):
+            href = f"https://www.linkedin.com{href}"
+        return href
 
     async def _get_location(self) -> Optional[str]:
         """Extract job location from the top card."""

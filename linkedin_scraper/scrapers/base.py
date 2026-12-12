@@ -121,20 +121,23 @@ class BaseScraper:
         return await extract_text_safe(self.page, selector, default, timeout)
     
     @retry_async(max_attempts=3, backoff=2.0, exceptions=(PlaywrightTimeoutError,))
+    async def _click_with_retry(self, selector: str, timeout: float) -> None:
+        """Click the first match, letting timeouts reach the retry decorator."""
+        await self.page.locator(selector).first.click(timeout=timeout)
+
     async def safe_click(self, selector: str, timeout: float = 5000) -> bool:
         """
-        Safely click an element with retry.
+        Safely click an element, retrying on timeouts.
         
         Args:
             selector: CSS selector
-            timeout: Timeout in milliseconds
+            timeout: Timeout in milliseconds (per attempt)
             
         Returns:
-            True if clicked, False if not found
+            True if clicked, False if not found after all attempts
         """
         try:
-            element = self.page.locator(selector).first
-            await element.click(timeout=timeout)
+            await self._click_with_retry(selector, timeout)
             return True
         except PlaywrightTimeoutError:
             logger.debug(f"Could not click element: {selector}")

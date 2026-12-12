@@ -10,6 +10,8 @@ Card metadata (title/company/location/date) comes from the search fragment.
 Descriptions require visiting each posting page via :class:`JobScraper`.
 """
 
+from __future__ import annotations
+
 import asyncio
 import logging
 import re
@@ -512,6 +514,7 @@ class JobFeedScraper(BaseScraper):
                 break
             start = 0
             page_index = 0
+            search_seen: set[str] = set()
             while True:
                 if page_index >= max_pages:
                     page_cap_reached = True
@@ -559,10 +562,12 @@ class JobFeedScraper(BaseScraper):
                     completed = True
                     break
 
-                self._scan_blocked_text(self._text_of(html_text))
-
                 cards = parse_search_fragment(html_text, now)
                 if not cards:
+                    # Only a response without job cards can be a block page.
+                    # Scanning real results would false-positive on titles
+                    # such as "Product Design Intern" ("sign in").
+                    self._scan_blocked_text(self._text_of(html_text))
                     completed = True
                     self._classify_empty_response(html_text)
                     break
@@ -573,7 +578,10 @@ class JobFeedScraper(BaseScraper):
                 page_max_ts = max(
                     (c.posted_ts or cutoff) for c in cards
                 )
-                new_ids = 0
+                # Progress is judged per search: a page made only of postings
+                # an earlier search already collected must not end paging.
+                new_ids = sum(1 for c in cards if c.job_id not in search_seen)
+                search_seen.update(c.job_id for c in cards)
                 limit_hit = False
                 for card in cards:
                     if card.posted_ts is not None and card.posted_ts < cutoff:
@@ -590,7 +598,6 @@ class JobFeedScraper(BaseScraper):
                         stop_all = True
                         break
 
-                    new_ids += 1
                     detail_attempts += 1
                     try:
                         job = await self.detail_scraper.scrape(card.url)

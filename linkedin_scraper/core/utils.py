@@ -13,6 +13,11 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar('T')
 
+# Upper bound on visible text for a page to be considered a rate-limit/error
+# page. LinkedIn's throttle pages are a few sentences; real content pages are
+# far longer.
+_RATE_LIMIT_PAGE_MAX_CHARS = 3000
+
 
 def is_linkedin_url(url: str) -> bool:
     """
@@ -145,7 +150,10 @@ async def detect_rate_limit(page: Page) -> None:
     except Exception:
         body_text = None
     
-    if body_text:
+    # Only short, error-like pages are treated as rate-limit pages. Content
+    # pages (job descriptions, profiles, feeds) routinely contain phrases such
+    # as "rate limiting" or "slow down" and must not trip this check.
+    if body_text and len(body_text) <= _RATE_LIMIT_PAGE_MAX_CHARS:
         body_lower = body_text.lower()
         if any(phrase in body_lower for phrase in [
             'too many requests',
