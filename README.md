@@ -153,6 +153,7 @@ asyncio.run(main())
 ### Company
 
 ```python
+import asyncio
 from linkedin_scraper import BrowserManager, CompanyScraper
 
 async def scrape_company():
@@ -175,6 +176,7 @@ asyncio.run(scrape_company())
 `JobSearchScraper.search()` returns a list of job URLs; pass each to `JobScraper` for details.
 
 ```python
+import asyncio
 from linkedin_scraper import BrowserManager, JobScraper, JobSearchScraper
 
 async def search_jobs():
@@ -201,6 +203,7 @@ asyncio.run(search_jobs())
 ### Job feed
 
 ```python
+import asyncio
 from datetime import datetime, timezone
 from linkedin_scraper import BrowserManager, JobFeedScraper, SavedSearch
 from linkedin_scraper.scrapers import resolve_cutoff
@@ -227,6 +230,7 @@ asyncio.run(job_feed())
 ### Company posts
 
 ```python
+import asyncio
 from linkedin_scraper import BrowserManager, CompanyPostsScraper
 
 async def scrape_company_posts():
@@ -255,6 +259,7 @@ LinkedIn requires authentication. The simplest route is the CLI (`linkedin-scrap
 ### Manual login (supports 2FA/CAPTCHA)
 
 ```python
+import asyncio
 from linkedin_scraper import BrowserManager, wait_for_manual_login
 
 async def create_session():
@@ -270,6 +275,7 @@ asyncio.run(create_session())
 ### Credentials
 
 ```python
+import asyncio
 import os
 from linkedin_scraper import BrowserManager, login_with_credentials
 
@@ -335,7 +341,7 @@ class MyCallback(ProgressCallback):
 
 ## Data models
 
-All results are Pydantic v2 models with `to_dict()` and `to_json()`. The authoritative field list is `linkedin-scraper schema <person|company|post|job|feed|all>`; summary:
+Scraped entities (`Person`, `Company`, `Job`, `Post`, `JobFeedItem`) are Pydantic v2 models with `to_dict()` and `to_json()`. Two results are not models: `JobSearchScraper.search()` returns a list of URL strings, and `JobFeedScraper.collect()` returns a `FeedResult` dataclass whose `items` are plain dicts (already serialised `JobFeedItem`s) alongside `reason`, `partial`, `warnings` and `pages_fetched`. The authoritative field list is `linkedin-scraper schema <person|company|post|job|feed|all>`; summary:
 
 ```python
 class Person(BaseModel):
