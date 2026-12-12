@@ -1,9 +1,10 @@
 """Unit tests for `auth status` and `auth login` commands using fake browser/auth."""
+import io
 import json
 
 import pytest
 
-from linkedin_scraper.cli.errors import EXIT_AUTH, EXIT_OK
+from linkedin_scraper.cli.errors import EXIT_AUTH, EXIT_OK, CliUsageError
 from linkedin_scraper.cli.parser import build_parser
 from linkedin_scraper.cli.runner import run_command
 
@@ -134,3 +135,119 @@ async def test_auth_login_manual_forces_headed_browser(tmp_path, capsys):
     assert code == EXIT_OK
     assert created[0].kwargs["headless"] is False
     assert created[0].page.visited == ["https://www.linkedin.com/login"]
+
+
+def _recording_factory(created):
+    def factory(**kwargs):
+        b = _FakeBrowser(**kwargs)
+        created.append(b)
+        return b
+
+    return factory
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_auth_login_literal_cookie_still_works_but_warns(tmp_path, capsys):
+    seen = []
+
+    async def fake_login_cookie(page, val):
+        seen.append(val)
+
+    args = build_parser().parse_args(
+        ["auth", "login", "--cookie", "secret-li-at", "--session", str(tmp_path / "s.json")]
+    )
+    code = await run_command(
+        args, env={}, cwd=tmp_path, home=tmp_path,
+        browser_factory=_recording_factory([]),
+        auth_funcs={"login_with_cookie": fake_login_cookie},
+    )
+    out, err = capsys.readouterr()
+    assert code == EXIT_OK
+    assert seen == ["secret-li-at"]
+    assert "exposes it to other local users" in err
+    assert "secret-li-at" not in err  # the warning never echoes the token
+    assert json.loads(out)["mode"] == "cookie"  # stdout stays pure JSON
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_auth_login_cookie_env_reads_linkedin_li_at(tmp_path, capsys):
+    seen = []
+
+    async def fake_login_cookie(page, val):
+        seen.append(val)
+
+    args = build_parser().parse_args(
+        ["auth", "login", "--cookie-env", "--session", str(tmp_path / "s.json")]
+    )
+    code = await run_command(
+        args, env={"LINKEDIN_LI_AT": "env-li-at"}, cwd=tmp_path, home=tmp_path,
+        browser_factory=_recording_factory([]),
+        auth_funcs={"login_with_cookie": fake_login_cookie},
+    )
+    out, err = capsys.readouterr()
+    assert code == EXIT_OK
+    assert seen == ["env-li-at"]
+    assert err == ""
+    assert json.loads(out)["mode"] == "cookie"
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_auth_login_cookie_env_missing_fails_before_browser(tmp_path):
+    created = []
+    args = build_parser().parse_args(["auth", "login", "--cookie-env"])
+    with pytest.raises(CliUsageError, match="LINKEDIN_LI_AT"):
+        await run_command(
+            args, env={}, cwd=tmp_path, home=tmp_path,
+            browser_factory=_recording_factory(created),
+        )
+    assert created == []
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_auth_login_cookie_dash_reads_stdin(tmp_path, capsys):
+    seen = []
+
+    async def fake_login_cookie(page, val):
+        seen.append(val)
+
+    args = build_parser().parse_args(
+        ["auth", "login", "--cookie", "-", "--session", str(tmp_path / "s.json")]
+    )
+    code = await run_command(
+        args, env={}, cwd=tmp_path, home=tmp_path,
+        browser_factory=_recording_factory([]),
+        auth_funcs={"login_with_cookie": fake_login_cookie},
+        stdin=io.StringIO("piped-li-at\n"),
+    )
+    out, err = capsys.readouterr()
+    assert code == EXIT_OK
+    assert seen == ["piped-li-at"]
+    assert err == ""
+
+
+@pytest.mark.unit
+def test_auth_login_cookie_modes_are_mutually_exclusive():
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["auth", "login", "--cookie", "x", "--cookie-env"])
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_auth_status_literal_cookie_warns(tmp_path, capsys):
+    async def ok_login_cookie(page, val):
+        return None
+
+    args = build_parser().parse_args(["auth", "status", "--cookie", "literal-li-at"])
+    code = await run_command(
+        args, env={}, cwd=tmp_path, home=tmp_path,
+        browser_factory=_recording_factory([]),
+        auth_funcs={"login_with_cookie": ok_login_cookie},
+    )
+    out, err = capsys.readouterr()
+    assert code == EXIT_OK
+    assert "exposes it to other local users" in err
+    assert json.loads(out)["auth_source"] == {"kind": "cookie", "value": "<redacted>"}

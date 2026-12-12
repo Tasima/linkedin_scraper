@@ -15,8 +15,10 @@ from ..core import (
     handle_modal_close,
     extract_text_safe,
     retry_async,
+    is_linkedin_url,
+    ensure_on_linkedin,
 )
-from ..core.exceptions import AuthenticationError, ScrapingError
+from ..core.exceptions import AuthenticationError, ScrapingError, UnsafeURLError
 
 logger = logging.getLogger(__name__)
 
@@ -161,10 +163,20 @@ class BaseScraper:
             url: URL to navigate to
             wait_until: Wait condition (domcontentloaded, networkidle, load)
             timeout: Timeout in milliseconds (default: 60000 = 60s)
+
+        Raises:
+            UnsafeURLError: If ``url`` is not an https LinkedIn URL, or the
+                browser ends up off linkedin.com (e.g. after a redirect).
         """
+        if not is_linkedin_url(url):
+            raise UnsafeURLError(
+                f"Refusing to navigate to non-LinkedIn URL: {url!r}. "
+                "Expected https://www.linkedin.com/..."
+            )
         logger.info(f"Navigating to: {url}")
         # Use type: ignore to bypass strict typing
         await self.page.goto(url, wait_until=wait_until, timeout=timeout)  # type: ignore
+        ensure_on_linkedin(self.page)
         await self.check_rate_limit()
     
     async def extract_list_items(

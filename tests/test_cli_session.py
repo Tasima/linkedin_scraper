@@ -1,4 +1,6 @@
 """Unit tests for CLI session/auth precedence and URL validation."""
+import io
+
 import pytest
 
 from linkedin_scraper.cli.errors import CliUsageError
@@ -96,6 +98,10 @@ def test_default_session_save_path_prefers_arg_then_env_then_cwd(tmp_path):
         ("company", "https://www.linkedin.com/company/microsoft/"),
         ("posts", "https://www.linkedin.com/company/microsoft/"),
         ("job", "https://www.linkedin.com/jobs/view/123456/"),
+        ("person", "https://linkedin.com/in/williamhgates/"),
+        ("person", "https://uk.linkedin.com/in/williamhgates/"),
+        ("person", "https://WWW.LinkedIn.com/in/williamhgates/"),
+        ("job", "https://www.linkedin.com:443/jobs/view/1/"),
     ],
 )
 def test_validate_target_url_accepts_valid(kind, url):
@@ -115,3 +121,78 @@ def test_validate_target_url_accepts_valid(kind, url):
 def test_validate_target_url_rejects_mismatched_urls(kind, bad_url):
     with pytest.raises(CliUsageError):
         validate_target_url(kind, bad_url)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "kind,bad_url",
+    [
+        # The substring check used to accept all of these.
+        ("company", "http://127.0.0.1:8765/internal.html?x=linkedin.com/company/"),
+        ("person", "https://evil.com/?x=linkedin.com/in/"),
+        ("job", "file:///etc/passwd#linkedin.com/jobs/"),
+        ("person", "javascript:alert(1)//linkedin.com/in/"),
+        # Plain http, lookalike host, non-default port, credentials.
+        ("person", "http://www.linkedin.com/in/x/"),
+        ("person", "https://linkedin.com.evil.com/in/x/"),
+        ("person", "https://evillinkedin.com/in/x/"),
+        ("person", "https://www.linkedin.com:8443/in/x/"),
+        ("person", "https://user@evil.com/in/x/"),
+        # Parser differentials: Python's urlsplit sees host www.linkedin.com,
+        # but the browser's WHATWG parser navigates to evil.com.
+        ("person", "https://evil.com\\@www.linkedin.com/in/x/"),
+        ("person", "https://www.linkedin.com\t.evil.com/in/x/"),
+        ("person", " https://www.linkedin.com/in/x/"),
+        # Scheme-less input never worked with page.goto; reject it explicitly.
+        ("person", "www.linkedin.com/in/x/"),
+    ],
+)
+def test_validate_target_url_rejects_non_linkedin_hosts(kind, bad_url):
+    with pytest.raises(CliUsageError, match="linkedin.com"):
+        validate_target_url(kind, bad_url)
+
+
+@pytest.mark.unit
+def test_cookie_dash_reads_value_from_stdin(tmp_path):
+    src = resolve_auth_source(
+        session_arg=None,
+        cookie_arg="-",
+        env={"LINKEDIN_LI_AT": "env-cookie"},
+        cwd=tmp_path,
+        home=tmp_path,
+        stdin=io.StringIO("stdin-cookie\n"),
+    )
+    assert src == AuthSource(kind="cookie", value="stdin-cookie")
+
+
+@pytest.mark.unit
+def test_cookie_dash_with_empty_stdin_is_usage_error(tmp_path):
+    with pytest.raises(CliUsageError, match="stdin was empty"):
+        resolve_auth_source(
+            session_arg=None,
+            cookie_arg="-",
+            env={},
+            cwd=tmp_path,
+            home=tmp_path,
+            stdin=io.StringIO(""),
+        )
+
+
+@pytest.mark.unit
+def test_session_flag_wins_without_reading_stdin(tmp_path):
+    s = tmp_path / "custom.json"
+    s.write_text("{}")
+
+    class _ExplodingStdin:
+        def readline(self):
+            raise AssertionError("stdin must not be read when --session wins")
+
+    src = resolve_auth_source(
+        session_arg=str(s),
+        cookie_arg="-",
+        env={},
+        cwd=tmp_path,
+        home=tmp_path,
+        stdin=_ExplodingStdin(),
+    )
+    assert src.kind == "session"

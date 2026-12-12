@@ -4,13 +4,59 @@ import asyncio
 import functools
 import logging
 from typing import Any, Callable, Optional, TypeVar, cast
+from urllib.parse import urlsplit
 from playwright.async_api import Page, TimeoutError as PlaywrightTimeoutError
 
-from .exceptions import RateLimitError, ElementNotFoundError, NetworkError
+from .exceptions import RateLimitError, ElementNotFoundError, NetworkError, UnsafeURLError
 
 logger = logging.getLogger(__name__)
 
 T = TypeVar('T')
+
+
+def is_linkedin_url(url: str) -> bool:
+    """
+    Return True only for an https URL whose host is linkedin.com or a subdomain.
+
+    Python's URL parser and the browser's (WHATWG) parser disagree on some
+    inputs: for ``https://evil.com\\@www.linkedin.com/`` Python reports host
+    ``www.linkedin.com`` while Chromium navigates to ``evil.com``. Characters
+    that cause such disagreements (backslash, whitespace, control characters)
+    are rejected outright instead of being interpreted.
+    """
+    if not isinstance(url, str) or not url:
+        return False
+    if any(ch == "\\" or ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in url):
+        return False
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return False
+    if parts.scheme.lower() != "https":
+        return False
+    if parts.username is not None or parts.password is not None:
+        return False
+    if port not in (None, 443):
+        return False
+    host = (parts.hostname or "").lower()
+    return host == "linkedin.com" or host.endswith(".linkedin.com")
+
+
+def ensure_on_linkedin(page: Page) -> None:
+    """
+    Raise UnsafeURLError unless the browser is currently on a LinkedIn page.
+
+    Call this after navigation: it checks where the browser actually landed
+    (after redirects, using the browser's own URL parsing), which input
+    validation alone cannot guarantee.
+    """
+    current = getattr(page, "url", "") or ""
+    if not is_linkedin_url(current):
+        raise UnsafeURLError(
+            f"Navigation left linkedin.com (browser is on {current!r}); "
+            "refusing to scrape a non-LinkedIn page."
+        )
 
 
 def retry_async(
