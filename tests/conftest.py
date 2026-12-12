@@ -2,7 +2,6 @@
 Pytest configuration and fixtures for linkedin_scraper tests.
 """
 import pytest
-import asyncio
 from pathlib import Path
 from linkedin_scraper import BrowserManager
 from linkedin_scraper.callbacks import SilentCallback
@@ -10,14 +9,6 @@ from linkedin_scraper.callbacks import SilentCallback
 
 # Session file path
 SESSION_FILE = Path(__file__).parent.parent / "linkedin_session.json"
-
-
-@pytest.fixture(scope="session")
-def event_loop():
-    """Create an instance of the default event loop for the test session."""
-    loop = asyncio.get_event_loop_policy().new_event_loop()
-    yield loop
-    loop.close()
 
 
 @pytest.fixture
