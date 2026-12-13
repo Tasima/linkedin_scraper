@@ -33,9 +33,7 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      # Install the runtime dependencies from pyproject.toml plus the test
-      # runner. requirements*.txt are not used: they list unused database/CLI
-      # packages (sqlalchemy, psycopg2-binary, py2neo, click, pyyaml).
+      # Install the runtime dependencies from pyproject.toml plus the test runner.
       - name: Install package and test dependencies
         run: |
           python -m pip install --upgrade pip

@@ -19,14 +19,12 @@ else:
 with open(path.join(here, 'README.md'), encoding='utf-8') as f:
     long_description = f.read()
 
-# Basic dependencies only (no database/storage dependencies)
+# Runtime dependencies (keep in sync with pyproject.toml)
 basic_requirements = [
     'playwright>=1.40.0',
-    'requests>=2.31.0',
     'lxml>=5.0.0',
     'pydantic>=2.0.0',
     'python-dotenv>=1.0.0',
-    'aiofiles>=23.0.0',
 ]
 
 setup(
