@@ -109,6 +109,46 @@ def test_parse_extracts_canonical_fields():
     assert second.followers == "12,345"
 
 
+def _live_card(slug, name, industry, location, followers, social=""):
+    """Card shaped like LinkedIn's 2026 markup: one link wraps the whole card,
+    the name appears twice, industry/location are separate spans, and the
+    description is highlighted one character per <strong>."""
+    desc = "".join(f"<strong>{ch}</strong>" for ch in "Gold miner") + " in Zimbabwe"
+    proof = f"<span>{social}</span>" if social else ""
+    return f"""
+    <div><div><section><div>
+      <a href="https://www.linkedin.com/company/{slug}/">
+        <div><span>{name}</span></div>
+        <div><span><span>{name}</span></span>
+          <div><span>{industry}</span><span>{location}</span></div>
+        </div>
+        <div><button><span>Follow</span></button></div>
+        <p>{desc}</p>
+        <div><span>{proof}<span></span> · {followers} followers</span></div>
+      </a>
+    </div></section></div></div>"""
+
+
+def test_parse_current_linkedin_card_markup():
+    html = (
+        "<html><body><main><div>"
+        + _live_card("mutapa-gold-resources", "Mutapa Gold Resources", "Mining",
+                     "Harare, Zimbabwe", "51,460",
+                     social="3 people from your school were hired here")
+        + _live_card("mine-jobs-zimbabwe", "Mines jobs Zimbabwe", "Mining", "Harare, ", "5,935")
+        + "</div></main></body></html>"
+    )
+    first, second = parse_company_results(html)
+    assert first.linkedin_url == "https://www.linkedin.com/company/mutapa-gold-resources/"
+    assert first.name == "Mutapa Gold Resources"
+    assert first.industry == "Mining"
+    assert first.location == "Harare, Zimbabwe"
+    assert first.followers == "51,460"
+    assert second.name == "Mines jobs Zimbabwe"
+    assert second.location == "Harare"
+    assert second.followers == "5,935"
+
+
 def test_parse_dedupes_and_ignores_non_result_links():
     html = _page(_card("zimplats", "Zimplats"), _card("zimplats", "Zimplats"))
     results = parse_company_results(html)

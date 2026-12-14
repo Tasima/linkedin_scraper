@@ -99,7 +99,7 @@ linkedin-scraper companies --industry mining --location zimbabwe --limit 500 -o 
 linkedin-scraper companies "gold" --industry 56 --location 101367137 --limit 20 --details
 ```
 
-LinkedIn shows about 100 pages of 10 results per search at most. If a search hits that ceiling, split it with keywords or narrower filters.
+The location filter is looser than "headquartered in": a Zimbabwe search also returns some companies whose listed location is Johannesburg, London or Perth but that operate in Zimbabwe. Check the `location` field if you need HQ only. LinkedIn shows about 100 pages of 10 results per search at most. If a search hits that ceiling, split it with keywords or narrower filters.
 
 ### Job feed
 
