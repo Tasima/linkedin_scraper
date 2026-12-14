@@ -87,7 +87,19 @@ linkedin-scraper company https://www.linkedin.com/company/microsoft/ --compact
 linkedin-scraper posts https://www.linkedin.com/company/microsoft/ --limit 5
 linkedin-scraper job https://www.linkedin.com/jobs/view/4457057735/
 linkedin-scraper jobs "software engineer" --location "Toronto" --limit 5 --details
+linkedin-scraper companies --industry mining --location zimbabwe --limit 500
 ```
+
+### Company search
+
+`companies` pages through LinkedIn's company search with industry and headquarters-location filters and prints a JSON array of `{linkedin_url, name, industry, location, followers}`. `--industry` and `--location` take LinkedIn's numeric ids and can be repeated; `mining` and `zimbabwe` work as shortcuts. To find another id, apply the filter in LinkedIn's UI and read `industryCompanyVertical` or `companyHqGeo` from the page URL. `--details` also scrapes each full company page, one navigation per company.
+
+```bash
+linkedin-scraper companies --industry mining --location zimbabwe --limit 500 -o zim_mining.json
+linkedin-scraper companies "gold" --industry 56 --location 101367137 --limit 20 --details
+```
+
+LinkedIn shows about 100 pages of 10 results per search at most. If a search hits that ceiling, split it with keywords or narrower filters.
 
 ### Job feed
 
@@ -198,6 +210,27 @@ async def search_jobs():
             print("---")
 
 asyncio.run(search_jobs())
+```
+
+### Company search
+
+```python
+import asyncio
+from linkedin_scraper import BrowserManager, CompanySearchScraper
+
+async def find_companies():
+    async with BrowserManager(headless=False) as browser:
+        await browser.load_session("linkedin_session.json")
+
+        companies = await CompanySearchScraper(browser.page).search(
+            industries=["56"],        # Mining
+            locations=["101367137"],  # Zimbabwe
+            limit=200,
+        )
+        for company in companies:
+            print(company.name, company.location, company.linkedin_url)
+
+asyncio.run(find_companies())
 ```
 
 ### Job feed

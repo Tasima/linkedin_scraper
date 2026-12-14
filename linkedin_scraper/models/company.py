@@ -11,6 +11,27 @@ class CompanySummary(BaseModel):
     followers: Optional[str] = None
 
 
+class CompanySearchResult(BaseModel):
+    """One company card from LinkedIn's company search results."""
+    linkedin_url: str
+    name: Optional[str] = None
+    industry: Optional[str] = None
+    location: Optional[str] = None
+    followers: Optional[str] = None
+
+    @field_validator('linkedin_url')
+    @classmethod
+    def validate_linkedin_url(cls, v: str) -> str:
+        """Validate that URL is a LinkedIn company URL."""
+        if 'linkedin.com/company/' not in v:
+            raise ValueError('Must be a valid LinkedIn company URL (contains /company/)')
+        return v
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary."""
+        return self.model_dump()
+
+
 class Employee(BaseModel):
     """Employee information."""
     name: str

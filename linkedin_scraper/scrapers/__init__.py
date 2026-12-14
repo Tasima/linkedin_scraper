@@ -5,6 +5,7 @@ from .person import PersonScraper
 from .company import CompanyScraper
 from .job import JobScraper
 from .job_search import JobSearchScraper
+from .company_search import CompanySearchScraper
 from .company_posts import CompanyPostsScraper
 from .job_feed import JobFeedScraper, SavedSearch, FeedResult, parse_search_spec, load_saved_searches, resolve_cutoff
 
@@ -14,6 +15,7 @@ __all__ = [
     'CompanyScraper',
     'JobScraper',
     'JobSearchScraper',
+    'CompanySearchScraper',
     'CompanyPostsScraper',
     'JobFeedScraper',
     'SavedSearch',

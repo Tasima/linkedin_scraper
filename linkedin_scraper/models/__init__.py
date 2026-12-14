@@ -1,7 +1,7 @@
 """Pydantic data models for LinkedIn scraper."""
 
 from .person import Person, Experience, Education, Contact, Accomplishment, Interest
-from .company import Company, CompanySummary, Employee
+from .company import Company, CompanySearchResult, CompanySummary, Employee
 from .job import Job, JobFeedItem
 from .post import Post
 
@@ -13,6 +13,7 @@ __all__ = [
     "Accomplishment",
     "Interest",
     "Company",
+    "CompanySearchResult",
     "CompanySummary",
     "Employee",
     "Job",
