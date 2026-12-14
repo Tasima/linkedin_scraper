@@ -57,7 +57,7 @@ python samples/scrape_person.py
 ## Features
 
 - **Person Profiles** — name, location, about, open-to-work status, experience, education, interests, accomplishments (certifications, honors, publications, patents, courses, projects, languages, organizations), and contact info
-- **Company Pages** — overview, website, industry, size, headquarters, type, founded year, specialties
+- **Company Pages** — overview, website, industry, size, headquarters, type, founded year, specialties, headcount, showcase/affiliated pages, and (opt-in) employees with name, title and profile link
 - **Company Posts** — post text, reactions/comments/reposts counts, posted date, images
 - **Jobs** — single postings, keyword/location search, and a time-windowed, deduplicated **job feed** across multiple saved searches
 - **CLI** — `linkedin-scraper` command with pure-JSON stdout, JSON Schema output, and semantic exit codes
@@ -90,16 +90,26 @@ linkedin-scraper jobs "software engineer" --location "Toronto" --limit 5 --detai
 linkedin-scraper companies --industry mining --location zimbabwe --limit 500
 ```
 
+### Company pages
+
+`company` reads the About tab: the overview fields, `headcount` (LinkedIn's "associated members" count, not the `company_size` range), and the related pages LinkedIn shows in its "Affiliated pages" rail. Links to `/showcase/` pages go in `showcase_pages` and links to `/company/` pages go in `affiliated_companies`. Signed in, LinkedIn shows only about 3 of these and no follower counts, so `followers` is `null` there.
+
+`--employees N` also opens the People tab and collects up to N employees as `{name, designation, linkedin_url}`, clicking "Show more results" as needed. `designation` is the headline shown on the card; it comes from the page text, which LinkedIn doesn't truncate, so profiles are never opened. Out-of-network "LinkedIn Member" cards are skipped. The default of 0 skips the People tab.
+
+```bash
+linkedin-scraper company https://www.linkedin.com/company/microsoft/ --employees 50
+```
+
 ### Company search
 
-`companies` pages through LinkedIn's company search with industry and headquarters-location filters and prints a JSON array of `{linkedin_url, name, industry, location, followers}`. `--industry` and `--location` take LinkedIn's numeric ids and can be repeated; `mining` and `zimbabwe` work as shortcuts. To find another id, apply the filter in LinkedIn's UI and read `industryCompanyVertical` or `companyHqGeo` from the page URL. `--details` also scrapes each full company page, one navigation per company.
+`companies` pages through LinkedIn's company search with industry and headquarters-location filters and prints a JSON array of `{linkedin_url, name, industry, location, followers}`. `--industry` and `--location` take LinkedIn's numeric ids and can be repeated; `mining` and `zimbabwe` work as shortcuts. To find another id, apply the filter in LinkedIn's UI and read `industryCompanyVertical` or `companyHqGeo` from the page URL. `--details` also scrapes each full company page, one navigation per company; add `--employees N` to collect employees for each one too.
 
 ```bash
 linkedin-scraper companies --industry mining --location zimbabwe --limit 500 -o zim_mining.json
 linkedin-scraper companies "gold" --industry 56 --location 101367137 --limit 20 --details
 ```
 
-LinkedIn shows about 100 pages of 10 results per search at most. If a search hits that ceiling, split it with keywords or narrower filters.
+The location filter is looser than "headquartered in": a Zimbabwe search also returns some companies whose listed location is Johannesburg, London or Perth but that operate in Zimbabwe. Check the `location` field if you need HQ only. LinkedIn shows about 100 pages of 10 results per search at most. If a search hits that ceiling, split it with keywords or narrower filters.
 
 ### Job feed
 
@@ -404,10 +414,11 @@ class Company(BaseModel):
     company_type: Optional[str]
     company_size: Optional[str]
     specialties: Optional[str]
-    headcount: Optional[int]
-    showcase_pages: List[CompanySummary]
+    headcount: Optional[int]               # "associated members" count
+    showcase_pages: List[CompanySummary]   # linkedin_url, name, followers
     affiliated_companies: List[CompanySummary]
-    employees: List[Employee]
+    employees: List[Employee]              # name, designation (headline), linkedin_url;
+                                           # filled only with --employees / employee_limit
 
 class Job(BaseModel):
     linkedin_url: str

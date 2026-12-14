@@ -261,15 +261,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Scrape a LinkedIn company page as JSON.",
         description=(
             "Scrape company name, about_us, industry, company_size, headquarters, "
-            "website, and overview fields."
+            "website, overview fields, headcount and related (showcase/affiliated) pages; "
+            "with --employees N, also employees from the People tab."
         ),
         epilog=dedent(
             """
             OUTPUT:
               JSON object conforming to `linkedin-scraper schema company`.
+              headcount is LinkedIn's "associated members" count. Related pages are the
+              (up to ~3) pages LinkedIn shows in its "Affiliated pages" rail; followers is
+              null there because LinkedIn doesn't show it. employees is [] unless
+              --employees is given.
 
             EXAMPLES:
               linkedin-scraper company https://www.linkedin.com/company/microsoft/
+              linkedin-scraper company https://www.linkedin.com/company/microsoft/ --employees 50
               linkedin-scraper company https://www.linkedin.com/company/microsoft/ --compact
             """
         ).strip(),
@@ -278,6 +284,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_company.add_argument(
         "url", help="LinkedIn company URL (must contain linkedin.com/company/)."
+    )
+    p_company.add_argument(
+        "--employees",
+        type=int,
+        default=0,
+        metavar="N",
+        help="Also collect up to N employees (name, title, profile link) from the "
+        "People tab (default: 0 = skip; slower).",
     )
 
     # --- posts ---
@@ -386,10 +400,13 @@ def build_parser() -> argparse.ArgumentParser:
                               (`linkedin-scraper schema company_search`); missing fields are null.
               With --details: JSON array of objects conforming to `linkedin-scraper schema company`
                               (1 extra navigation per company; slow).
+              --details --employees N also adds up to N employees per company
+                              (1 more navigation plus paging per company; slower still).
 
             EXAMPLES:
               linkedin-scraper companies --industry mining --location zimbabwe --limit 500
               linkedin-scraper companies "gold" --industry 56 --location 101367137 --limit 20 --details
+              linkedin-scraper companies "gold" --industry mining --limit 5 --details --employees 25
               linkedin-scraper companies --industry mining --location zimbabwe -o zim_mining.json --verbose
             """
         ).strip(),
@@ -434,6 +451,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--details",
         action="store_true",
         help="Scrape the full Company page for each result (slower; 1 navigation per company).",
+    )
+    p_companies.add_argument(
+        "--employees",
+        type=int,
+        default=0,
+        metavar="N",
+        help="With --details: also collect up to N employees per company (default: 0 = skip).",
     )
 
     # --- feed ---

@@ -110,44 +110,107 @@ def _slug_of(href: str) -> Optional[str]:
     return slug
 
 
-def _text_lines(element) -> List[str]:
-    lines = []
-    for chunk in element.itertext():
-        text = " ".join(chunk.split())
-        if text:
-            lines.append(text)
-    return lines
+_SOCIAL_PROOF_MARKERS = (
+    "your school",
+    "follows this page",
+    "follow this page",
+    "connection",
+    "work here",
+    "works here",
+    "hired here",
+)
+_FOLLOW_LABELS = {"follow", "following", "visit website", "message"}
 
 
-def _card_of(anchor):
-    """The result card around a link: nearest <li>, else a few levels up."""
+def _norm(text: Optional[str]) -> str:
+    return " ".join((text or "").split())
+
+
+def _chunks(element) -> List[str]:
+    """Visible text pieces of a card, in order.
+
+    Skips <strong> runs (LinkedIn highlights the description one character
+    per <strong>) and the description text between them.
+    """
+    out: List[str] = []
+
+    def add(text: Optional[str]) -> None:
+        cleaned = _norm(text).strip(" \u00b7\u2022")
+        if cleaned:
+            out.append(cleaned)
+
+    def walk(node, in_strong: bool) -> None:
+        if not isinstance(node.tag, str):
+            return  # comments, processing instructions
+        strong = in_strong or node.tag == "strong"
+        if not strong:
+            add(node.text)
+        for child in node:
+            walk(child, strong)
+            if not strong and child.tag != "strong":
+                add(child.tail)
+
+    walk(element, False)
+    return out
+
+
+def _is_follow_or_social(chunk: str) -> bool:
+    lowered = chunk.lower()
+    return (
+        lowered in _FOLLOW_LABELS
+        or bool(_FOLLOWERS_RE.search(chunk))
+        or any(marker in lowered for marker in _SOCIAL_PROOF_MARKERS)
+    )
+
+
+def _card_of(anchor, slug: str):
+    """The largest element around ``anchor`` that holds only this company.
+
+    Current LinkedIn wraps the whole card in the link itself; older markup
+    puts a title link inside an <li>. Climbing until another company's link
+    appears handles both without trusting class names.
+    """
+    card = anchor
     for ancestor in anchor.iterancestors():
-        if ancestor.tag == "li":
-            return ancestor
-    node = anchor
-    for _ in range(3):
-        parent = node.getparent()
-        if parent is None:
+        if ancestor.tag in ("main", "body", "html"):
             break
-        node = parent
-    return node
+        slugs = {_slug_of(a.get("href", "")) for a in ancestor.iter("a") if a.get("href")}
+        slugs.discard(None)
+        if slugs - {slug}:
+            break
+        card = ancestor
+    return card
 
 
-def _card_fields(card, name: Optional[str]) -> Dict[str, Optional[str]]:
-    industry = location = followers = None
-    for line in _text_lines(card):
-        if line == name:
-            continue
-        if followers is None:
-            found = _FOLLOWERS_RE.search(line)
-            if found:
-                followers = found.group(1).replace(" ", "")
-                continue
-        if industry is None and location is None:
-            parts = [p.strip() for p in _SUBTITLE_SEPARATORS.split(line) if p.strip()]
-            if len(parts) >= 2:
-                industry, location = parts[0], " · ".join(parts[1:])
-    return {"industry": industry, "location": location, "followers": followers}
+def _card_fields(card) -> Dict[str, Optional[str]]:
+    chunks = _chunks(card)
+    name = chunks[0] if chunks else None
+    rest = chunks[1:]
+    while rest and rest[0] == name:  # visible + screen-reader copy of the name
+        rest = rest[1:]
+
+    followers = None
+    for chunk in chunks:
+        found = _FOLLOWERS_RE.search(chunk)
+        if found:
+            followers = found.group(1).replace(" ", "")
+            break
+
+    # Industry and location come right after the name, before Follow /
+    # followers / "N people from your school ..." lines.
+    subtitle: List[str] = []
+    for chunk in rest:
+        if _is_follow_or_social(chunk) or len(subtitle) == 2:
+            break
+        subtitle.append(chunk)
+    if len(subtitle) == 1:
+        # Older markup: one "Industry · Location" line.
+        subtitle = [p for p in _SUBTITLE_SEPARATORS.split(subtitle[0]) if p]
+        if len(subtitle) > 2:
+            subtitle = [subtitle[0], " · ".join(subtitle[1:])]
+    industry = subtitle[0] if subtitle else None
+    location = subtitle[1].rstrip(", ").strip() or None if len(subtitle) > 1 else None
+    return {"name": name, "industry": industry, "location": location, "followers": followers}
 
 
 def parse_company_results(html_text: str) -> List[CompanySearchResult]:
@@ -163,28 +226,19 @@ def parse_company_results(html_text: str) -> List[CompanySearchResult]:
     root = mains[0] if mains else doc
 
     order: List[str] = []
-    cards: Dict[str, object] = {}
-    names: Dict[str, Optional[str]] = {}
+    anchors: Dict[str, object] = {}
     for anchor in root.xpath(".//a[@href]"):
         slug = _slug_of(anchor.get("href", ""))
-        if not slug:
-            continue
-        text = " ".join(anchor.text_content().split()) or None
-        if slug not in cards:
+        if slug and slug not in anchors:
             order.append(slug)
-            cards[slug] = _card_of(anchor)
-            names[slug] = text
-        elif not names[slug] and text:
-            names[slug] = text
+            anchors[slug] = anchor
 
     results = []
     for slug in order:
-        name = names[slug]
+        fields = _card_fields(_card_of(anchors[slug], slug))
         results.append(
             CompanySearchResult(
-                linkedin_url=CANONICAL_COMPANY_URL.format(slug=slug),
-                name=name,
-                **_card_fields(cards[slug], name),
+                linkedin_url=CANONICAL_COMPANY_URL.format(slug=slug), **fields
             )
         )
     return results
