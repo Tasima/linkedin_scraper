@@ -19,6 +19,7 @@ def test_root_help_documents_workflow_auth_and_exit_codes():
         "posts",
         "job",
         "jobs",
+        "companies",
         "schema",
     ):
         assert required in help_text, f"Missing {required!r} in root --help"
@@ -33,7 +34,9 @@ def test_root_help_documents_workflow_auth_and_exit_codes():
         (["posts"], ["EXAMPLES", "OUTPUT", "schema post", "--limit"]),
         (["job"], ["EXAMPLES", "OUTPUT", "schema job", "linkedin.com/jobs/view/"]),
         (["jobs"], ["EXAMPLES", "OUTPUT", "--details", "--location", "--limit"]),
-        (["schema"], ["person", "company", "post", "job"]),
+        (["companies"], ["EXAMPLES", "OUTPUT", "--industry", "--location", "--details",
+                         "schema company_search", "mining", "zimbabwe"]),
+        (["schema"], ["person", "company", "company_search", "post", "job"]),
         (["auth"], ["status", "login"]),
         (["auth", "status"], ["EXAMPLES", "logged_in"]),
         (["auth", "login"], ["--cookie", "--env", "--manual", "NON-INTERACTIVE"]),
@@ -75,6 +78,27 @@ def test_jobs_search_flags_and_defaults():
     assert args.location == "Toronto"
     assert args.limit == 5
     assert args.details is True
+
+
+@pytest.mark.unit
+def test_companies_flags_repeat_and_defaults():
+    parser = build_parser()
+    args = parser.parse_args(
+        ["companies", "--industry", "mining", "--industry", "57",
+         "--location", "zimbabwe", "--limit", "500"]
+    )
+    assert args.command == "companies"
+    assert args.keywords is None
+    assert args.industry == ["mining", "57"]
+    assert args.location == ["zimbabwe"]
+    assert args.limit == 500
+    assert args.max_pages == 100
+    assert args.page_delay == 2.0
+    assert args.details is False
+
+    args = parser.parse_args(["companies", "gold"])
+    assert args.keywords == "gold"
+    assert args.industry is None and args.location is None
 
 
 @pytest.mark.unit

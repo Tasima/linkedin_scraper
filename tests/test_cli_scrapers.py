@@ -211,3 +211,104 @@ async def test_company_posts_job_and_jobs_commands(tmp_path, capsys):
     )
     jobs = json.loads(capsys.readouterr().out)
     assert len(jobs) == 2 and jobs[0]["job_title"] == "Staff Eng"
+
+
+# --- companies ---------------------------------------------------------------
+
+def _company_search_factories(calls):
+    from linkedin_scraper.models import CompanySearchResult
+
+    class _FakeCompanySearch:
+        def __init__(self, page, callback=None):
+            pass
+
+        async def search(self, **kwargs):
+            calls.append(kwargs)
+            return [
+                CompanySearchResult(
+                    linkedin_url=f"https://www.linkedin.com/company/co-{i}/",
+                    name=f"Co {i}",
+                    industry="Mining",
+                    location="Harare",
+                    followers="1K",
+                )
+                for i in range(kwargs["limit"])
+            ]
+
+    class _FakeCompany:
+        def __init__(self, page, callback=None):
+            pass
+
+        async def scrape(self, url):
+            return Company(linkedin_url=url, name="Detailed", industry="Mining")
+
+    return {"company_search": _FakeCompanySearch, "company": _FakeCompany}
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_companies_command_resolves_aliases_and_emits_cards(tmp_path, capsys):
+    _make_session(tmp_path)
+    calls = []
+    args = build_parser().parse_args(
+        ["companies", "--industry", "mining", "--location", "zimbabwe", "--limit", "2"]
+    )
+    code = await run_command(
+        args, env={}, cwd=tmp_path, home=tmp_path, browser_factory=_FakeBrowser,
+        scraper_factories=_company_search_factories(calls),
+    )
+    assert code == EXIT_OK
+    assert calls[0]["industries"] == ["56"]
+    assert calls[0]["locations"] == ["101367137"]
+    assert calls[0]["keywords"] is None
+    data = json.loads(capsys.readouterr().out)
+    assert data == [
+        {"linkedin_url": "https://www.linkedin.com/company/co-0/", "name": "Co 0",
+         "industry": "Mining", "location": "Harare", "followers": "1K"},
+        {"linkedin_url": "https://www.linkedin.com/company/co-1/", "name": "Co 1",
+         "industry": "Mining", "location": "Harare", "followers": "1K"},
+    ]
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_companies_details_scrapes_each_company(tmp_path, capsys):
+    _make_session(tmp_path)
+    args = build_parser().parse_args(
+        ["companies", "--industry", "56", "--limit", "2", "--details"]
+    )
+    code = await run_command(
+        args, env={}, cwd=tmp_path, home=tmp_path, browser_factory=_FakeBrowser,
+        scraper_factories=_company_search_factories([]),
+    )
+    assert code == EXIT_OK
+    data = json.loads(capsys.readouterr().out)
+    assert [c["linkedin_url"] for c in data] == [
+        "https://www.linkedin.com/company/co-0/",
+        "https://www.linkedin.com/company/co-1/",
+    ]
+    assert all(c["name"] == "Detailed" for c in data)
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["companies"],
+        ["companies", "--industry", "minnig"],
+        ["companies", "--location", "atlantis"],
+        ["companies", "--industry", "56", "--limit", "0"],
+    ],
+)
+async def test_companies_bad_input_fails_before_launching_browser(tmp_path, argv):
+    _make_session(tmp_path)
+
+    def exploding_browser(**kwargs):
+        raise AssertionError("Browser should not start on invalid input")
+
+    with pytest.raises(CliUsageError):
+        await run_command(
+            build_parser().parse_args(argv),
+            env={}, cwd=tmp_path, home=tmp_path, browser_factory=exploding_browser,
+        )

@@ -14,6 +14,7 @@ _ROOT_EPILOG = dedent(
       3. Inspect output schema: linkedin-scraper schema person
       4. Scrape pure JSON:      linkedin-scraper person https://www.linkedin.com/in/williamhgates/
       5. Time-windowed feed:    linkedin-scraper feed --search "software engineer @ Toronto" --since-hours 24
+      6. Find companies:        linkedin-scraper companies --industry mining --location zimbabwe
 
     AUTH PRECEDENCE (first match wins):
       1. --session PATH            Explicit Playwright storage_state JSON file
@@ -129,7 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="linkedin-scraper",
         description=(
-            "Scrape LinkedIn profiles, companies, company posts, and jobs as structured JSON.\n"
+            "Scrape LinkedIn profiles, companies, company search, company posts, and jobs as structured JSON.\n"
             "Run `linkedin-scraper <command> --help` for examples, flags, and output contracts."
         ),
         epilog=_ROOT_EPILOG,
@@ -362,6 +363,79 @@ def build_parser() -> argparse.ArgumentParser:
         help="Scrape full Job details for each matched URL (slower; 1 navigation per job).",
     )
 
+    # --- companies ---
+    p_companies = subparsers.add_parser(
+        "companies",
+        help="Search LinkedIn companies by industry / HQ location (JSON array of company cards).",
+        description=(
+            "Page through LinkedIn's company search with industry and headquarters-location "
+            "filters and return one object per company card.\n"
+            "LinkedIn shows at most ~100 pages of 10 results per search; narrow the filters "
+            "or add keywords if you hit that ceiling."
+        ),
+        epilog=dedent(
+            """
+            FILTERS (repeatable; at least one filter or KEYWORDS is required):
+              --industry ID|ALIAS   LinkedIn industry id, e.g. 56 (alias: mining)
+              --location ID|ALIAS   LinkedIn geo id of the HQ location, e.g. 101367137 (alias: zimbabwe)
+              Find other ids by applying the filter in LinkedIn's UI and reading
+              industryCompanyVertical / companyHqGeo in the page URL.
+
+            OUTPUT:
+              Default:        JSON array of {linkedin_url, name, industry, location, followers}
+                              (`linkedin-scraper schema company_search`); missing fields are null.
+              With --details: JSON array of objects conforming to `linkedin-scraper schema company`
+                              (1 extra navigation per company; slow).
+
+            EXAMPLES:
+              linkedin-scraper companies --industry mining --location zimbabwe --limit 500
+              linkedin-scraper companies "gold" --industry 56 --location 101367137 --limit 20 --details
+              linkedin-scraper companies --industry mining --location zimbabwe -o zim_mining.json --verbose
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common],
+    )
+    p_companies.add_argument(
+        "keywords", nargs="?", default=None, help="Optional search keywords."
+    )
+    p_companies.add_argument(
+        "--industry",
+        action="append",
+        default=None,
+        metavar="ID|ALIAS",
+        help="Industry filter; repeat for several (e.g. 56 or 'mining').",
+    )
+    p_companies.add_argument(
+        "--location",
+        action="append",
+        default=None,
+        metavar="ID|ALIAS",
+        help="Headquarters location filter; repeat for several (e.g. 101367137 or 'zimbabwe').",
+    )
+    p_companies.add_argument(
+        "--limit", type=int, default=100, help="Max companies to return (default: 100)."
+    )
+    p_companies.add_argument(
+        "--max-pages",
+        type=int,
+        default=100,
+        metavar="N",
+        help="Max result pages to fetch (default: 100, LinkedIn's ceiling).",
+    )
+    p_companies.add_argument(
+        "--page-delay",
+        type=float,
+        default=2.0,
+        metavar="SECONDS",
+        help="Pause between result pages (default: 2.0).",
+    )
+    p_companies.add_argument(
+        "--details",
+        action="store_true",
+        help="Scrape the full Company page for each result (slower; 1 navigation per company).",
+    )
+
     # --- feed ---
     p_feed = subparsers.add_parser(
         "feed",
@@ -510,7 +584,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_schema.add_argument(
         "model",
-        choices=["person", "company", "post", "job", "feed", "all"],
+        choices=["person", "company", "company_search", "post", "job", "feed", "all"],
         help="Model schema to print.",
     )
 

@@ -17,15 +17,17 @@ from ..core.auth import (
 )
 from ..core.browser import BrowserManager
 from ..core.exceptions import AuthenticationError
-from ..models import Company, Job, JobFeedItem, Person, Post
+from ..models import Company, CompanySearchResult, Job, JobFeedItem, Person, Post
 from ..scrapers import (
     CompanyPostsScraper,
     CompanyScraper,
+    CompanySearchScraper,
     JobFeedScraper,
     JobScraper,
     JobSearchScraper,
     PersonScraper,
 )
+from ..scrapers.company_search import GEO_ALIASES, INDUSTRY_ALIASES, resolve_facet
 from ..scrapers.job_feed import (
     load_saved_searches,
     parse_search_spec,
@@ -51,6 +53,7 @@ _LITERAL_COOKIE_WARNING = (
 _SCHEMA_MODELS = {
     "person": Person,
     "company": Company,
+    "company_search": CompanySearchResult,
     "post": Post,
     "job": Job,
     "feed": JobFeedItem,
@@ -62,6 +65,7 @@ _SCRAPER_DEFAULTS = {
     "posts": CompanyPostsScraper,
     "job": JobScraper,
     "job_search": JobSearchScraper,
+    "company_search": CompanySearchScraper,
     "job_feed": JobFeedScraper,
 }
 
@@ -222,6 +226,27 @@ async def _run_auth(
 
     raise NotImplementedError(f"Unknown auth action: {args.auth_command}")
 
+
+
+def _resolve_company_filters(args: Namespace):
+    """Turn --industry/--location values into numeric facet ids (fails fast, exit 2)."""
+    try:
+        industries = [
+            resolve_facet(v, INDUSTRY_ALIASES) for v in getattr(args, "industry", None) or []
+        ]
+        locations = [
+            resolve_facet(v, GEO_ALIASES) for v in getattr(args, "location", None) or []
+        ]
+    except ValueError as exc:
+        raise CliUsageError(str(exc)) from exc
+    if not (getattr(args, "keywords", None) or industries or locations):
+        raise CliUsageError(
+            "companies needs KEYWORDS, --industry, or --location "
+            "(e.g. --industry mining --location zimbabwe)."
+        )
+    if getattr(args, "limit", 1) < 1 or getattr(args, "max_pages", 1) < 1:
+        raise CliUsageError("--limit and --max-pages must be at least 1.")
+    return industries, locations
 
 
 def _parse_feed_searches(args: Namespace):
@@ -388,6 +413,8 @@ async def run_command(
     # Fail fast on URL shape before touching auth or Playwright.
     if args.command in ("person", "company", "posts", "job"):
         validate_target_url(args.command, args.url)
+    if args.command == "companies":
+        industries, locations = _resolve_company_filters(args)
 
     source = _resolve_source(args, resolved_env, cwd, home, stdin)
     if source is None:
@@ -437,6 +464,25 @@ async def run_command(
                 result = [(await job_scraper.scrape(url)).to_dict() for url in urls]
             else:
                 result = urls
+        elif args.command == "companies":
+            companies = await scrapers["company_search"](
+                browser.page, callback=callback
+            ).search(
+                keywords=args.keywords,
+                industries=industries,
+                locations=locations,
+                limit=args.limit,
+                max_pages=args.max_pages,
+                page_delay=args.page_delay,
+            )
+            if args.details:
+                company_scraper = scrapers["company"](browser.page, callback=callback)
+                result = [
+                    (await company_scraper.scrape(c.linkedin_url)).to_dict()
+                    for c in companies
+                ]
+            else:
+                result = [c.to_dict() for c in companies]
         else:
             raise NotImplementedError(f"Unknown command: {args.command}")
 
