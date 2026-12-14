@@ -100,7 +100,7 @@ async def test_company_posts_job_and_jobs_commands(tmp_path, capsys):
         def __init__(self, page, callback=None):
             pass
 
-        async def scrape(self, url):
+        async def scrape(self, url, employee_limit=0):
             return Company(linkedin_url=url, name="Microsoft")
 
     class _FakePosts:
@@ -239,7 +239,8 @@ def _company_search_factories(calls):
         def __init__(self, page, callback=None):
             pass
 
-        async def scrape(self, url):
+        async def scrape(self, url, employee_limit=0):
+            calls.append({"company": url, "employee_limit": employee_limit})
             return Company(linkedin_url=url, name="Detailed", industry="Mining")
 
     return {"company_search": _FakeCompanySearch, "company": _FakeCompany}
@@ -292,6 +293,48 @@ async def test_companies_details_scrapes_each_company(tmp_path, capsys):
 
 @pytest.mark.unit
 @pytest.mark.asyncio
+async def test_companies_details_passes_employee_limit(tmp_path, capsys):
+    _make_session(tmp_path)
+    calls = []
+    args = build_parser().parse_args(
+        ["companies", "--industry", "56", "--limit", "2", "--details", "--employees", "7"]
+    )
+    code = await run_command(
+        args, env={}, cwd=tmp_path, home=tmp_path, browser_factory=_FakeBrowser,
+        scraper_factories=_company_search_factories(calls),
+    )
+    assert code == EXIT_OK
+    capsys.readouterr()
+    assert [c["employee_limit"] for c in calls if "company" in c] == [7, 7]
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_company_passes_employee_limit_default_zero(tmp_path, capsys):
+    _make_session(tmp_path)
+    seen = []
+
+    class _FakeCompany:
+        def __init__(self, page, callback=None):
+            pass
+
+        async def scrape(self, url, employee_limit=0):
+            seen.append(employee_limit)
+            return Company(linkedin_url=url, name="Microsoft")
+
+    url = "https://www.linkedin.com/company/microsoft/"
+    for argv in (["company", url], ["company", url, "--employees", "25"]):
+        code = await run_command(
+            build_parser().parse_args(argv), env={}, cwd=tmp_path, home=tmp_path,
+            browser_factory=_FakeBrowser, scraper_factories={"company": _FakeCompany},
+        )
+        assert code == EXIT_OK
+    capsys.readouterr()
+    assert seen == [0, 25]
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "argv",
     [
@@ -299,6 +342,9 @@ async def test_companies_details_scrapes_each_company(tmp_path, capsys):
         ["companies", "--industry", "minnig"],
         ["companies", "--location", "atlantis"],
         ["companies", "--industry", "56", "--limit", "0"],
+        ["companies", "--industry", "56", "--employees", "5"],  # needs --details
+        ["companies", "--industry", "56", "--details", "--employees", "-1"],
+        ["company", "https://www.linkedin.com/company/microsoft/", "--employees", "-1"],
     ],
 )
 async def test_companies_bad_input_fails_before_launching_browser(tmp_path, argv):

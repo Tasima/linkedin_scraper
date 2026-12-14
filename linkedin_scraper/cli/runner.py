@@ -415,8 +415,13 @@ async def run_command(
         validate_target_url(args.command, args.url)
     if args.command == "companies":
         industries, locations = _resolve_company_filters(args)
+    employee_limit = getattr(args, "employees", 0) or 0
+    if employee_limit < 0:
+        raise CliUsageError("--employees must be 0 or more.")
+    if args.command == "companies" and employee_limit and not args.details:
+        raise CliUsageError("--employees needs --details (employees come from each company page).")
 
-    source = _resolve_source(args, resolved_env, cwd, home, stdin)
+    source =_resolve_source(args, resolved_env, cwd, home, stdin)
     if source is None:
         raise AuthenticationError(
             "No LinkedIn session or li_at cookie found. "
@@ -439,7 +444,7 @@ async def run_command(
         elif args.command == "company":
             result = (
                 await scrapers["company"](browser.page, callback=callback).scrape(
-                    args.url
+                    args.url, employee_limit=employee_limit
                 )
             ).to_dict()
         elif args.command == "posts":
@@ -478,7 +483,11 @@ async def run_command(
             if args.details:
                 company_scraper = scrapers["company"](browser.page, callback=callback)
                 result = [
-                    (await company_scraper.scrape(c.linkedin_url)).to_dict()
+                    (
+                        await company_scraper.scrape(
+                            c.linkedin_url, employee_limit=employee_limit
+                        )
+                    ).to_dict()
                     for c in companies
                 ]
             else:
