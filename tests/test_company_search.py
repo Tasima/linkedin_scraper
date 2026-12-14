@@ -222,6 +222,24 @@ async def test_search_unparseable_first_page_raises():
         await scraper.search(industries=["56"], page_delay=0)
 
 
+@pytest.mark.parametrize("page", [
+    "<html><body><main><p>Something went wrong.</p></main></body></html>",
+    "",
+])
+async def test_search_short_unrecognized_first_page_raises(page):
+    scraper = _scraper([page])
+    with pytest.raises(ScrapingError):
+        await scraper.search(industries=["56"], page_delay=0)
+
+
+async def test_search_unrecognized_later_page_just_ends_paging():
+    p1 = _page(*[_card(f"co-{i}", f"Co {i}") for i in range(10)])
+    odd = "<html><body><main><p>Something went wrong.</p></main></body></html>"
+    scraper = _scraper([p1, odd])
+    results = await scraper.search(industries=["56"], page_delay=0)
+    assert len(results) == 10
+
+
 async def test_search_authwall_text_raises_auth_error():
     wall = "<html><body><main>Sign in to see who you already know</main></body></html>"
     scraper = _scraper([wall])

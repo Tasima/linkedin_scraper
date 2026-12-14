@@ -290,7 +290,10 @@ class CompanySearchScraper(BaseScraper):
             )
         if any(p in text for p in _NO_RESULTS_PHRASES):
             return
-        if first_page and len(html_text) > 5000:
+        # A first page with no cards and no recognised message is a failure,
+        # however short: reporting it as zero matches would hide the error.
+        # On later pages it just means the results ran out.
+        if first_page:
             raise ScrapingError(
                 "Could not parse company search results; LinkedIn's page markup may have changed."
             )
