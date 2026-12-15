@@ -15,7 +15,8 @@ _ROOT_EPILOG = dedent(
       4. Scrape pure JSON:      linkedin-scraper person https://www.linkedin.com/in/williamhgates/
       5. Time-windowed feed:    linkedin-scraper feed --search "software engineer @ Toronto" --since-hours 24
       6. Find companies:        linkedin-scraper companies --industry mining --location zimbabwe
-      7. Business database:     linkedin-scraper db find --city harare --verified true
+      7. Business database:     linkedin-scraper db find --city harare --verified verified
+      8. Shortlists:            linkedin-scraper db shortlist build && linkedin-scraper db shortlist list audit
 
     AUTH PRECEDENCE (first match wins):
       1. --session PATH            Explicit Playwright storage_state JSON file
@@ -409,6 +410,13 @@ def build_parser() -> argparse.ArgumentParser:
               linkedin-scraper companies "gold" --industry 56 --location 101367137 --limit 20 --details
               linkedin-scraper companies "gold" --industry mining --limit 5 --details --employees 25
               linkedin-scraper companies --industry mining --location zimbabwe -o zim_mining.json --verbose
+              linkedin-scraper companies "gold" --industry mining --location zimbabwe --limit 20 --shortlist
+
+            SHORTLISTS (--shortlist):
+              Each company page is opened and saved to site_creation_shortlist (no website) or
+              audit_shortlist (has one) with source=linkedin_scrape, one at a time. A page that
+              fails is listed in "failed"; a rate limit or expired session stops the run
+              (exit 4 / 3) keeping what was saved. Read them back with `db shortlist list`.
             """
         ).strip(),
         formatter_class=fmt,
@@ -459,6 +467,28 @@ def build_parser() -> argparse.ArgumentParser:
         default=0,
         metavar="N",
         help="With --details: also collect up to N employees per company (default: 0 = skip).",
+    )
+    g_shortlist = p_companies.add_argument_group(
+        "shortlists (needs the [db] extra and a migrated database)"
+    )
+    g_shortlist.add_argument(
+        "--shortlist",
+        action="store_true",
+        help=(
+            "Open each result's About page and save it to site_creation_shortlist (no website) "
+            "or audit_shortlist (has one). Prints a report instead of the companies. "
+            "Implies --details; not with --employees."
+        ),
+    )
+    g_shortlist.add_argument(
+        "--dsn", default=None, metavar="URL", help="Postgres connection URL (overrides $DATABASE_URL)."
+    )
+    g_shortlist.add_argument(
+        "--delay",
+        type=float,
+        default=8.0,
+        metavar="SECONDS",
+        help="With --shortlist: base pause between company pages, plus up to 50%% jitter (default: 8).",
     )
 
     # --- feed ---
@@ -591,7 +621,7 @@ def build_parser() -> argparse.ArgumentParser:
     # --- db ---
     p_db = subparsers.add_parser(
         "db",
-        help="Local Postgres business list: migrate, import a CSV, verify on LinkedIn, find.",
+        help="Local Postgres business list: migrate, import a CSV, verify on LinkedIn, find, shortlist.",
         description=(
             "Manage the local business database (needs `pip install linkedin_scraper[db]` "
             "and `docker compose up -d`).\n"
@@ -636,17 +666,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="Search LinkedIn for each unchecked business and record whether its page appears.",
         epilog=dedent(
             """
-            Searches LinkedIn companies for the business name (HQ: Zimbabwe) and sets
-            verified = true when the business's own /company/<slug> page is in the results,
-            false when it isn't. Each result is saved immediately; a rate limit or expired
-            session stops the run (exit 4 / 3) and the next run resumes from there.
-            LinkedIn limits searches per account, so verify in batches.
+            Searches LinkedIn companies for the business name (HQ: Zimbabwe). If the
+            business's own /company/<slug> page is in the results, verified = VERIFIED.
+            Otherwise its page is opened directly (skip with --no-direct-check):
+              NOT_FOUND  the page exists but the search missed it
+              DELETED    the page redirects to /company/unavailable/
+              MOVED      the page redirects to another slug (stored in resolved_linkedin_url)
+            Each result is saved immediately; a rate limit or expired session stops the
+            run (exit 4 / 3) and the next run resumes from there. LinkedIn limits
+            searches per account, so verify in batches.
 
-            OUTPUT: {"checked", "found", "not_found", "failed": [ids], "stopped_reason"}
+            OUTPUT: {"checked", "VERIFIED", "NOT_FOUND", "DELETED", "MOVED",
+                     "failed": [ids], "stopped_reason"}
 
             EXAMPLES:
               linkedin-scraper db verify --limit 50
               linkedin-scraper db verify --limit 200 --delay 12 --verbose
+              linkedin-scraper db verify --id 14thavenuedigital --id 24carats-bridal
             """
         ).strip(),
         formatter_class=fmt,
@@ -660,12 +696,25 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=8.0,
         metavar="SECONDS",
-        help="Base pause between searches, plus up to 50%% jitter (default: 8).",
+        help="Base pause between LinkedIn requests, plus up to 50%% jitter (default: 8).",
     )
     p_db_verify.add_argument(
         "--recheck",
         action="store_true",
         help="Also re-check businesses already checked, oldest check first.",
+    )
+    p_db_verify.add_argument(
+        "--id",
+        dest="ids",
+        action="append",
+        default=None,
+        metavar="SLUG",
+        help="Check this business whatever its current state; repeat for several (ignores --limit).",
+    )
+    p_db_verify.add_argument(
+        "--no-direct-check",
+        action="store_true",
+        help="On a search miss, record NOT_FOUND without opening the page.",
     )
 
     p_db_find = db_sub.add_parser(
@@ -678,7 +727,8 @@ def build_parser() -> argparse.ArgumentParser:
 
             EXAMPLES:
               linkedin-scraper db find --id washup-zimbabwe
-              linkedin-scraper db find --city harare --size 11-50 --verified true
+              linkedin-scraper db find --city harare --size 11-50 --verified verified
+              linkedin-scraper db find --verified deleted
               linkedin-scraper db find --region midlands --verified unchecked --limit 20
             """
         ).strip(),
@@ -693,7 +743,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_db_find.add_argument("--size", default=None, help="LinkedIn size bucket, e.g. 11-50.")
     p_db_find.add_argument(
         "--verified",
-        choices=["true", "false", "unchecked", "any"],
+        choices=["verified", "not_found", "deleted", "moved", "unchecked", "any"],
         default="any",
         help="Verification state (default: any).",
     )
@@ -701,6 +751,93 @@ def build_parser() -> argparse.ArgumentParser:
     p_db_find.add_argument("--founded-to", type=int, default=None, metavar="YEAR")
     p_db_find.add_argument("--limit", type=int, default=50, help="Max results (default: 50).")
     p_db_find.add_argument("--offset", type=int, default=0)
+
+    p_db_shortlist = db_sub.add_parser(
+        "shortlist",
+        help="Site-creation (no website) and audit (has website) shortlists: build from the DB, list.",
+        description=(
+            "Two lists keyed by LinkedIn slug: site_creation_shortlist holds companies with no "
+            "website, audit_shortlist those with one. A company is on at most one list and "
+            "moves when its website appears or goes away.\n"
+            "Rows come from the businesses table (`db shortlist build`, source=db) or from a "
+            "LinkedIn search (`companies ... --shortlist`, source=linkedin_scrape)."
+        ),
+        formatter_class=fmt,
+        parents=[sub_common],
+    )
+    shortlist_sub = p_db_shortlist.add_subparsers(dest="shortlist_command", required=True)
+
+    p_sl_build = shortlist_sub.add_parser(
+        "build",
+        help="Shortlist businesses from the DB by their stored website (no browser needed).",
+        epilog=dedent(
+            """
+            Reads the businesses table (filters as in `db find`), skips businesses whose
+            LinkedIn page was found DELETED or MOVED, and puts each one on a list by its
+            stored website: none or blank -> site-creation, anything else -> audit.
+            A company last written by a LinkedIn scrape is left as it is: the scrape read
+            the live page.
+
+            OUTPUT: {"site-creation": N, "audit": N, "added", "updated", "moved", "skipped",
+                     "failed": [], "stopped_reason": null}
+
+            EXAMPLES:
+              linkedin-scraper db shortlist build
+              linkedin-scraper db shortlist build --city harare --verified verified
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+    p_sl_build.add_argument("--id", default=None, help="LinkedIn slug, e.g. washup-zimbabwe.")
+    p_sl_build.add_argument("--name", default=None, help="Part of the business name.")
+    p_sl_build.add_argument("--city", default=None)
+    p_sl_build.add_argument("--region", default=None)
+    p_sl_build.add_argument("--industry", default=None)
+    p_sl_build.add_argument("--size", default=None, help="LinkedIn size bucket, e.g. 11-50.")
+    p_sl_build.add_argument(
+        "--verified",
+        choices=["verified", "not_found", "unchecked", "any"],
+        default="any",
+        help="Verification state (default: any; DELETED and MOVED are always left out).",
+    )
+    p_sl_build.add_argument("--founded-from", type=int, default=None, metavar="YEAR")
+    p_sl_build.add_argument("--founded-to", type=int, default=None, metavar="YEAR")
+
+    p_sl_list = shortlist_sub.add_parser(
+        "list",
+        help="Print a shortlist as a JSON array, or write it to a CSV file.",
+        epilog=dedent(
+            """
+            --industry and --size match exactly (ignoring case); --name and --location match
+            any part. Location is "city, region" for DB rows and LinkedIn's headquarters
+            text for scraped rows.
+
+            EXAMPLES:
+              linkedin-scraper db shortlist list site-creation --limit 20
+              linkedin-scraper db shortlist list audit --source linkedin_scrape --location harare
+              linkedin-scraper db shortlist list audit --limit 0 --csv audit.csv
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+    p_sl_list.add_argument("shortlist", choices=["site-creation", "audit"])
+    p_sl_list.add_argument("--source", choices=["db", "linkedin_scrape"], default=None)
+    p_sl_list.add_argument("--name", default=None, help="Part of the company name.")
+    p_sl_list.add_argument("--location", default=None, help="Part of the location.")
+    p_sl_list.add_argument("--industry", default=None)
+    p_sl_list.add_argument("--size", default=None, help="LinkedIn size bucket, e.g. 11-50.")
+    p_sl_list.add_argument(
+        "--limit", type=int, default=50, help="Max rows (default: 50; 0 = no limit)."
+    )
+    p_sl_list.add_argument("--offset", type=int, default=0)
+    p_sl_list.add_argument(
+        "--csv",
+        default=None,
+        metavar="PATH",
+        help='Write the rows to this CSV file and print {"written": N, "path": ...} instead.',
+    )
 
     # --- schema ---
     p_schema = subparsers.add_parser(
@@ -723,7 +860,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_schema.add_argument(
         "model",
-        choices=["person", "company", "company_search", "post", "job", "feed", "business", "all"],
+        choices=["person", "company", "company_search", "post", "job", "feed", "business", "shortlist", "all"],
         help="Model schema to print.",
     )
 

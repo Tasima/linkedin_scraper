@@ -1,8 +1,8 @@
 """Reading and updating businesses in the local database."""
 
-from typing import Any, List, Optional, Tuple
+from typing import Any, List, Optional, Sequence, Tuple
 
-from ..models.business import Business
+from ..models.business import Business, VerifiedStatus
 
 
 class _Any:
@@ -16,7 +16,7 @@ ANY: Any = _Any()
 
 _SELECT = (
     "SELECT id, linkedin_url, name, industry, size, founded, city, region,"
-    " country, website, verified, verified_at FROM businesses"
+    " country, website, verified, verified_at, resolved_linkedin_url FROM businesses"
 )
 
 # Case-insensitive equality filters. Column names come only from this tuple,
@@ -27,6 +27,7 @@ _TEXT_EQUALS = ("id", "city", "region", "industry", "size", "country")
 def build_find_query(
     *,
     id: Optional[str] = None,
+    ids: Optional[Sequence[str]] = None,
     name: Optional[str] = None,
     city: Optional[str] = None,
     region: Optional[str] = None,
@@ -34,6 +35,7 @@ def build_find_query(
     size: Optional[str] = None,
     country: Optional[str] = None,
     verified: Any = ANY,
+    exclude_verified: Optional[Sequence[Any]] = None,
     founded_from: Optional[int] = None,
     founded_to: Optional[int] = None,
     limit: Optional[int] = 50,
@@ -42,8 +44,11 @@ def build_find_query(
 ) -> Tuple[str, List[Any]]:
     """Build the SELECT for :meth:`BusinessRepository.find`.
 
-    ``verified``: ``True`` / ``False`` for checked rows, ``None`` for rows not
-    checked yet, ``ANY`` (default) for no filter. ``limit=None`` means no limit.
+    ``verified``: a :class:`VerifiedStatus` (or its string value) for checked
+    rows, ``None`` for rows not checked yet, ``ANY`` (default) for no filter.
+    ``exclude_verified``: leave out rows with these statuses; unchecked
+    (NULL) rows are kept.
+    ``ids``: only these business ids (exact match). ``limit=None`` means no limit.
     ``least_recently_checked`` orders unchecked rows first, then the oldest
     checks, so repeated re-verification runs move through the whole table.
     """
@@ -56,6 +61,9 @@ def build_find_query(
         if value is not None:
             where.append(f"lower({column}) = lower(%s)")
             params.append(value)
+    if ids is not None:
+        where.append("id = ANY(%s)")
+        params.append(list(ids))
     if name is not None:
         where.append("name ILIKE %s")
         params.append(f"%{name}%")
@@ -63,7 +71,10 @@ def build_find_query(
         where.append("verified IS NULL")
     elif verified is not ANY:
         where.append("verified = %s")
-        params.append(bool(verified))
+        params.append(VerifiedStatus(verified).value)
+    if exclude_verified:
+        where.append("(verified IS NULL OR verified <> ALL(%s))")
+        params.append([VerifiedStatus(v).value for v in exclude_verified])
     if founded_from is not None:
         where.append("founded >= %s")
         params.append(founded_from)
@@ -116,11 +127,23 @@ class BusinessRepository:
         query = query.replace(" ORDER BY id", "")
         return self.conn.execute(query, params).fetchone()["n"]
 
-    def set_verified(self, business_id: str, verified: bool) -> None:
-        """Record a verification result and commit it straight away."""
+    def set_verified(
+        self,
+        business_id: str,
+        status: VerifiedStatus,
+        resolved_url: Optional[str] = None,
+    ) -> None:
+        """Record a verification result and commit it straight away.
+
+        ``resolved_url`` is the page a MOVED business now redirects to; it is
+        cleared for every other status.
+        """
+        status = VerifiedStatus(status)
+        if status is not VerifiedStatus.MOVED:
+            resolved_url = None
         with self.conn.transaction():
             self.conn.execute(
-                "UPDATE businesses SET verified = %s, verified_at = now(),"
-                " updated_at = now() WHERE id = %s",
-                (bool(verified), business_id),
+                "UPDATE businesses SET verified = %s, resolved_linkedin_url = %s,"
+                " verified_at = now(), updated_at = now() WHERE id = %s",
+                (status.value, resolved_url, business_id),
             )

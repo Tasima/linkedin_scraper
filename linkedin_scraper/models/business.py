@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime
+from enum import Enum
 from typing import Any, Dict, Optional
 from urllib.parse import unquote
 
@@ -15,6 +16,14 @@ def company_slug(url: str) -> Optional[str]:
     """The ``/company/<slug>`` part of a LinkedIn URL, URL-decoded, or None."""
     match = _COMPANY_SLUG_RE.search(url or "")
     return unquote(match.group(1)).strip() or None if match else None
+
+
+class VerifiedStatus(str, Enum):
+    """Result of checking a business against LinkedIn (None = not checked yet)."""
+    VERIFIED = "VERIFIED"      # LinkedIn's company search returned the page
+    NOT_FOUND = "NOT_FOUND"    # the search missed it, but the page exists
+    DELETED = "DELETED"        # the page redirects to /company/unavailable/
+    MOVED = "MOVED"            # the page redirects to another slug (resolved_linkedin_url)
 
 
 class Business(BaseModel):
@@ -37,8 +46,9 @@ class Business(BaseModel):
     region: Optional[str] = None
     country: str = "zimbabwe"
     website: Optional[str] = None
-    verified: Optional[bool] = None
+    verified: Optional[VerifiedStatus] = None
     verified_at: Optional[datetime] = None
+    resolved_linkedin_url: Optional[str] = None
 
     @field_validator("linkedin_url")
     @classmethod

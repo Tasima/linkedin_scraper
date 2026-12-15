@@ -11,8 +11,9 @@ from typing import Dict, List, Optional, Tuple
 from lxml import html as lxml_html
 from playwright.async_api import Page
 
+from ..models.business import CANONICAL_COMPANY_URL, company_slug
 from ..models.company import Company, CompanySummary, Employee
-from ..core.exceptions import RateLimitError
+from ..core.exceptions import AuthenticationError, ProfileNotFoundError, RateLimitError
 from ..callbacks import ProgressCallback, SilentCallback
 from .base import BaseScraper
 from .company_search import _FOLLOWERS_RE, _chunks, _norm
@@ -271,6 +272,45 @@ def _best_slug(card) -> Optional[str]:
 _SHOW_MORE_SELECTOR = 'button:has-text("Show more results")'
 
 
+# --- where a company URL ended up --------------------------------------------
+
+COMPANY_OK = "ok"
+COMPANY_MOVED = "moved"
+COMPANY_DELETED = "deleted"
+
+_DELETED_SLUGS = {"unavailable"}
+_AUTH_PATH_MARKERS = ("/login", "/authwall", "/uas/login", "/checkpoint", "/signup")
+
+
+def classify_company_url(requested_url: str, final_url: str) -> Tuple[str, Optional[str]]:
+    """Classify where navigating to a company page ended up.
+
+    Returns ``(status, canonical_final_url)``:
+
+    - ``"ok"``: the same company slug (ignoring case and URL encoding)
+    - ``"moved"``: a different company slug; the URL is its canonical page
+    - ``"deleted"``: ``/company/unavailable/`` (LinkedIn's page for deleted
+      companies) or any non-company page; the URL is None
+
+    Login / authwall / checkpoint pages aren't classified: they mean the
+    session failed, not that the company is gone, so they raise
+    :class:`AuthenticationError`.
+    """
+    lowered = (final_url or "").lower()
+    if any(marker in lowered for marker in _AUTH_PATH_MARKERS):
+        raise AuthenticationError(
+            f"LinkedIn sent {requested_url} to a login/checkpoint page; the session may have expired."
+        )
+    final_slug = company_slug(final_url)
+    if not final_slug or final_slug.casefold() in _DELETED_SLUGS:
+        return COMPANY_DELETED, None
+    canonical = CANONICAL_COMPANY_URL.format(slug=final_slug)
+    requested_slug = company_slug(requested_url) or ""
+    if final_slug.casefold() == requested_slug.casefold():
+        return COMPANY_OK, canonical
+    return COMPANY_MOVED, canonical
+
+
 class CompanyScraper(BaseScraper):
     """
     Scraper for LinkedIn company pages.
@@ -320,6 +360,14 @@ class CompanyScraper(BaseScraper):
         
         # Check if page exists
         await self.check_rate_limit()
+        status, final_url = classify_company_url(linkedin_url, self.page.url)
+        if status == COMPANY_DELETED:
+            raise ProfileNotFoundError(
+                f"Company page not found: {linkedin_url} redirected to {self.page.url}"
+            )
+        if status == COMPANY_MOVED:
+            logger.info(f"Company page moved: {linkedin_url} -> {final_url}")
+            linkedin_url = final_url
         
         # Extract basic info
         name = await self._get_name()
@@ -369,6 +417,19 @@ class CompanyScraper(BaseScraper):
         logger.info(f"Successfully scraped company: {name}")
         return company
     
+    async def resolve(self, linkedin_url: str) -> Tuple[str, Optional[str]]:
+        """Open a company page and report whether it exists, moved or was deleted.
+
+        One page load, no scraping. Returns ``(status, canonical_final_url)``
+        as :func:`classify_company_url` does.
+
+        Raises:
+            AuthenticationError: if LinkedIn sends the page to a login/checkpoint
+            RateLimitError: if LinkedIn rate-limits the request
+        """
+        await self.navigate_and_wait(linkedin_url)
+        return classify_company_url(linkedin_url, self.page.url)
+
     def _build_about_url(self, company_url: str) -> str:
         """Build the About tab URL for a company page."""
         base = company_url.rstrip("/")
