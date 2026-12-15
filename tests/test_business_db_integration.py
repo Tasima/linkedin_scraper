@@ -35,7 +35,9 @@ CSV = (
 @pytest.fixture
 def conn(tmp_path):
     with connect(DSN) as c:
-        c.execute("DROP TABLE IF EXISTS businesses, schema_migrations")
+        c.execute(
+            "DROP TABLE IF EXISTS site_creation_shortlist, audit_shortlist, businesses, schema_migrations"
+        )
         apply_migrations(c)
         yield c
 
@@ -121,7 +123,9 @@ def test_migration_002_converts_booleans(tmp_path):
         (MIGRATIONS_DIR / "001_businesses.sql").read_text(encoding="utf-8"), encoding="utf-8"
     )
     with connect(DSN) as c:
-        c.execute("DROP TABLE IF EXISTS businesses, schema_migrations")
+        c.execute(
+            "DROP TABLE IF EXISTS site_creation_shortlist, audit_shortlist, businesses, schema_migrations"
+        )
         apply_migrations(c, only_001)
         c.execute(
             "INSERT INTO businesses (id, linkedin_url, verified) VALUES"
@@ -129,8 +133,125 @@ def test_migration_002_converts_booleans(tmp_path):
             " ('f', 'https://www.linkedin.com/company/f/', false),"
             " ('n', 'https://www.linkedin.com/company/n/', NULL)"
         )
-        assert apply_migrations(c) == ["002_verified_status.sql"]
+        assert apply_migrations(c)[0] == "002_verified_status.sql"
         rows = dict(
             (r["id"], r["verified"]) for r in c.execute("SELECT id, verified FROM businesses")
         )
     assert rows == {"t": "VERIFIED", "f": "NOT_FOUND", "n": None}
+
+
+# --- shortlists -------------------------------------------------------------
+
+from linkedin_scraper.db.shortlist import (  # noqa: E402
+    AddResult,
+    ShortlistRepository,
+    build_from_db,
+)
+from linkedin_scraper.models import Shortlist, ShortlistEntry, ShortlistSource  # noqa: E402
+
+
+def _sl_entry(slug, website=None, source=ShortlistSource.DB, **kw):
+    return ShortlistEntry(
+        linkedin_url=f"linkedin.com/company/{slug}", website=website, source=source, **kw
+    )
+
+
+def test_migration_003_creates_both_shortlists(conn):
+    for table in ("site_creation_shortlist", "audit_shortlist"):
+        columns = {
+            r["column_name"]
+            for r in conn.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = %s",
+                (table,),
+            )
+        }
+        assert {"id", "business_id", "website", "source", "first_source", "added_at"} <= columns
+
+
+def test_shortlist_check_constraints(conn):
+    with pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO site_creation_shortlist (id, linkedin_url, website, first_source, source)"
+            " VALUES ('a', 'u', 'https://a.co.zw', 'db', 'db')"
+        )
+    with pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO audit_shortlist (id, linkedin_url, website, first_source, source)"
+            " VALUES ('a', 'u', '  ', 'db', 'db')"
+        )
+    with pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO site_creation_shortlist (id, linkedin_url, first_source, source)"
+            " VALUES ('a', 'u', 'csv', 'csv')"
+        )
+
+
+def test_build_from_db_sorts_and_skips_gone_pages(conn, csv_path):
+    import_csv(conn, csv_path)
+    conn.execute("UPDATE businesses SET website = 'https://authenticash.co.zw' WHERE id = 'authenticash'")
+    businesses = BusinessRepository(conn)
+    businesses.set_verified("coneva-technologies", VerifiedStatus.DELETED)
+    shortlists = ShortlistRepository(conn)
+
+    report = build_from_db(businesses, shortlists)
+
+    assert report.lists == {"site-creation": 1, "audit": 1}
+    assert [e.id for e in shortlists.find("site-creation")] == ["washup-zimbabwe"]
+    audit = shortlists.find(Shortlist.AUDIT)
+    assert [e.id for e in audit] == ["authenticash"]
+    assert audit[0].business_id == "authenticash"
+    assert audit[0].location == "harare"
+    assert audit[0].first_source is ShortlistSource.DB
+    assert shortlists.count("audit", source="db") == 1
+
+    again = build_from_db(businesses, shortlists)
+    assert again.results["updated"] == 2
+
+
+def test_scrape_moves_company_and_keeps_first_source(conn, csv_path):
+    import_csv(conn, csv_path)
+    shortlists = ShortlistRepository(conn)
+    build_from_db(BusinessRepository(conn), shortlists, id="washup-zimbabwe")
+    before = shortlists.locate("washup-zimbabwe")
+    assert before[0] is Shortlist.SITE_CREATION
+
+    scraped = _sl_entry(
+        "washup-zimbabwe", "https://washup.co.zw", ShortlistSource.LINKEDIN_SCRAPE,
+        source_detail="companies keywords=washup",
+    )
+    assert shortlists.add(scraped) == (AddResult.MOVED, Shortlist.AUDIT)
+
+    assert shortlists.count("site-creation") == 0
+    after = shortlists.find("audit")[0]
+    assert after.source is ShortlistSource.LINKEDIN_SCRAPE
+    assert after.first_source is ShortlistSource.DB
+    assert after.added_at == before[1]["added_at"]
+    assert after.business_id == "washup-zimbabwe"  # kept from the DB row
+    assert after.source_detail == "companies keywords=washup"
+
+
+def test_db_build_does_not_override_scraped_row(conn, csv_path):
+    import_csv(conn, csv_path)
+    shortlists = ShortlistRepository(conn)
+    shortlists.add(_sl_entry("washup-zimbabwe", "https://washup.co.zw", ShortlistSource.LINKEDIN_SCRAPE))
+
+    report = build_from_db(BusinessRepository(conn), shortlists, id="washup-zimbabwe")
+
+    assert report.results["skipped"] == 1
+    entry = shortlists.find("audit")[0]
+    assert entry.website == "https://washup.co.zw"
+    assert entry.source is ShortlistSource.LINKEDIN_SCRAPE
+
+
+def test_scraped_company_not_in_businesses_and_business_delete(conn, csv_path):
+    import_csv(conn, csv_path)
+    shortlists = ShortlistRepository(conn)
+    shortlists.add(_sl_entry("not-in-db", source=ShortlistSource.LINKEDIN_SCRAPE))
+    shortlists.add(_sl_entry("authenticash", business_id="authenticash"))
+
+    conn.execute("DELETE FROM businesses WHERE id = 'authenticash'")
+
+    rows = {e.id: e for e in shortlists.find("site-creation")}
+    assert rows["not-in-db"].business_id is None
+    assert rows["authenticash"].business_id is None  # ON DELETE SET NULL
+    assert shortlists.count("site-creation", location="zzz") == 0

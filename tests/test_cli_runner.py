@@ -29,7 +29,7 @@ async def test_schema_all_includes_every_model(capsys):
     out = capsys.readouterr().out.strip()
     assert "\n" not in out  # compact single-line JSON
     data = json.loads(out)
-    assert set(data.keys()) == {"person", "company", "company_search", "post", "job", "feed", "business"}
+    assert set(data.keys()) == {"person", "company", "company_search", "post", "job", "feed", "business", "shortlist"}
 
 
 @pytest.mark.unit

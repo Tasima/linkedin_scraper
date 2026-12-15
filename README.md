@@ -153,6 +153,38 @@ with connect() as conn:
     company = await CompanyScraper(browser.page).scrape(business.linkedin_url)
 ```
 
+### Shortlists: site creation and audit
+
+Two tables sort companies by whether they have a website:
+
+- `site_creation_shortlist`: no website (NULL or blank)
+- `audit_shortlist`: has a website (any URL, a Facebook page included)
+
+Rows come from two places, and `source` records which:
+
+```bash
+linkedin-scraper db migrate                                   # creates the tables (migration 003)
+
+# From the businesses table, using the stored website (no LinkedIn traffic)
+linkedin-scraper db shortlist build                           # filters as in `db find`
+linkedin-scraper db shortlist build --city harare --verified verified
+
+# From a LinkedIn search: opens each result's About page for its website
+linkedin-scraper companies "gold" --industry mining --location zimbabwe --limit 20 --shortlist -v
+
+# Read them back
+linkedin-scraper db shortlist list site-creation --limit 20
+linkedin-scraper db shortlist list audit --source linkedin_scrape --location harare
+linkedin-scraper db shortlist list audit --limit 0 --csv audit.csv
+```
+
+- A company (LinkedIn slug) is on at most one list. Writing it again refreshes its row and moves it if its website appeared or went away. `first_source` and `added_at` survive the move; `source` and `source_detail` show the latest write.
+- `db shortlist build` leaves out businesses whose page was found `DELETED` or `MOVED`. It never overrides a row last written by a LinkedIn scrape, because the scrape read the live page.
+- `companies --shortlist` writes the scraped pages to the shortlists only; `businesses` is not changed. It links `business_id` when the slug is already in `businesses`. A page that fails is listed in `failed`. A rate limit (exit 4) or an expired session (exit 3) stops the run and keeps what was saved. `--delay` (default 8 s plus jitter) spaces out the page loads.
+- Row shape: `linkedin-scraper schema shortlist`. `location` is "city, region" for DB rows and LinkedIn's headquarters text for scraped rows.
+
+What was deliberately left out is listed in [docs/FOLLOWUPS.md](docs/FOLLOWUPS.md).
+
 ### Job feed
 
 `feed` runs one or more saved searches, pages through results newest-first, keeps postings inside a time window, deduplicates by posting id, and prints one flat JSON array of `{title, url, company, location, postedAt, description}`.

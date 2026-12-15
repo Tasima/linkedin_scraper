@@ -17,7 +17,16 @@ from ..core.auth import (
 )
 from ..core.browser import BrowserManager
 from ..core.exceptions import AuthenticationError
-from ..models import Business, Company, CompanySearchResult, Job, JobFeedItem, Person, Post
+from ..models import (
+    Business,
+    Company,
+    CompanySearchResult,
+    Job,
+    JobFeedItem,
+    Person,
+    Post,
+    ShortlistEntry,
+)
 from ..scrapers import (
     CompanyPostsScraper,
     CompanyScraper,
@@ -58,6 +67,7 @@ _SCHEMA_MODELS = {
     "job": Job,
     "feed": JobFeedItem,
     "business": Business,
+    "shortlist": ShortlistEntry,
 }
 
 _SCRAPER_DEFAULTS = {
@@ -400,6 +410,11 @@ async def _run_db(
         raise CliUsageError("--limit must be 1 or more and --delay 0 or more.")
     if sub == "import" and not Path(args.csv).is_file():
         raise CliUsageError(f"CSV file not found: {args.csv}")
+    if sub == "shortlist" and args.shortlist_command == "list":
+        if args.limit < 0 or args.offset < 0:
+            raise CliUsageError("--limit and --offset must be 0 or more.")
+        if args.csv and not Path(args.csv).resolve().parent.is_dir():
+            raise CliUsageError(f"Directory for --csv does not exist: {args.csv}")
 
     source = None
     if sub == "verify":
@@ -429,6 +444,8 @@ async def _run_db(
             )
             write_json_output([b.model_dump(mode="json") for b in businesses], out, compact)
             return EXIT_OK
+        if sub == "shortlist":
+            return _run_db_shortlist(args, conn, repo, out, compact)
 
         # verify
         verbose = getattr(args, "verbose", False)
@@ -460,6 +477,114 @@ async def _run_db(
         if report.stopped_reason:
             return EXIT_AUTH
         return EXIT_OK
+
+
+def _run_db_shortlist(args: Namespace, conn: Any, repo: Any, out: Optional[str], compact: bool) -> int:
+    """`db shortlist build|list`: no browser needed."""
+    from ..db import ANY as ANY_VERIFIED
+    from ..db.shortlist import ShortlistRepository, build_from_db, write_csv
+
+    shortlists = ShortlistRepository(conn)
+    if args.shortlist_command == "build":
+        verbose = getattr(args, "verbose", False)
+
+        def report_progress(entry: Any, result: Any, shortlist: Any) -> None:
+            if verbose:
+                print(
+                    f"[db shortlist] {entry.id}: {result.value} ({shortlist.value})",
+                    file=sys.stderr, flush=True,
+                )
+
+        report = build_from_db(
+            repo, shortlists, on_result=report_progress,
+            id=args.id, name=args.name, city=args.city, region=args.region,
+            industry=args.industry, size=args.size,
+            verified=_VERIFIED_CHOICES.get(args.verified, ANY_VERIFIED),
+            founded_from=args.founded_from, founded_to=args.founded_to,
+        )
+        write_json_output(report.to_dict(), out, compact)
+        return EXIT_OK
+
+    # list
+    entries = shortlists.find(
+        args.shortlist, source=args.source, name=args.name, location=args.location,
+        industry=args.industry, size=args.size,
+        limit=args.limit or None, offset=args.offset,
+    )
+    if args.csv:
+        written = write_csv(entries, args.csv)
+        write_json_output({"written": written, "path": str(Path(args.csv).resolve())}, out, compact)
+    else:
+        write_json_output([e.model_dump(mode="json") for e in entries], out, compact)
+    return EXIT_OK
+
+
+def _shortlist_source_detail(args: Namespace) -> str:
+    """How a `companies --shortlist` run searched, stored on each row it writes."""
+    parts = []
+    if args.keywords:
+        parts.append(f"keywords={args.keywords}")
+    if args.industry:
+        parts.append("industry=" + ",".join(args.industry))
+    if args.location:
+        parts.append("location=" + ",".join(args.location))
+    return "companies " + " ".join(parts)
+
+
+async def _run_companies_shortlist(
+    args: Namespace,
+    industries: Any,
+    locations: Any,
+    source: AuthSource,
+    browser_factory: Callable[..., Any],
+    scrapers: Mapping[str, Callable[..., Any]],
+    auth: Mapping[str, Callable[..., Any]],
+    db_connect: Optional[Callable[..., Any]],
+) -> int:
+    """`companies ... --shortlist`: search, then scrape and shortlist each result."""
+    from ..db import BusinessRepository
+    from ..db.shortlist import ShortlistRepository, shortlist_companies
+
+    if db_connect is None:
+        from ..db import connect as db_connect
+
+    verbose = getattr(args, "verbose", False)
+    callback: ProgressCallback = StderrProgressCallback() if verbose else SilentCallback()
+
+    def report_progress(url: str, result: Any, shortlist: Any) -> None:
+        if verbose:
+            state = f"{result.value} ({shortlist.value})" if result else "scrape failed"
+            print(f"[companies --shortlist] {url}: {state}", file=sys.stderr, flush=True)
+
+    # Connect first: a bad DSN should fail before any LinkedIn traffic.
+    with db_connect(args.dsn) as conn:
+        async with browser_factory(**_browser_kwargs(args)) as browser:
+            await _apply_auth(browser, source, auth["login_with_cookie"])
+            companies = await scrapers["company_search"](browser.page, callback=callback).search(
+                keywords=args.keywords,
+                industries=industries,
+                locations=locations,
+                limit=args.limit,
+                max_pages=args.max_pages,
+                page_delay=args.page_delay,
+            )
+            company_scraper = scrapers["company"](browser.page, callback=callback)
+            report = await shortlist_companies(
+                companies,
+                company_scraper.scrape,
+                ShortlistRepository(conn),
+                BusinessRepository(conn),
+                source_detail=_shortlist_source_detail(args),
+                delay=args.delay,
+                on_result=report_progress,
+            )
+    payload = {"found": len(companies), **report.to_dict()}
+    write_json_output(payload, getattr(args, "output", None), getattr(args, "compact", False))
+    if report.stopped_reason and report.stopped_reason.startswith("RateLimitError"):
+        return EXIT_RATE_LIMIT
+    if report.stopped_reason:
+        return EXIT_AUTH
+    return EXIT_OK
 
 
 async def run_command(
@@ -526,6 +651,11 @@ async def run_command(
     employee_limit = getattr(args, "employees", 0) or 0
     if employee_limit < 0:
         raise CliUsageError("--employees must be 0 or more.")
+    shortlisting = args.command == "companies" and getattr(args, "shortlist", False)
+    if shortlisting and employee_limit:
+        raise CliUsageError("--shortlist does not collect employees; drop --employees.")
+    if shortlisting and args.delay < 0:
+        raise CliUsageError("--delay must be 0 or more.")
     if args.command == "companies" and employee_limit and not args.details:
         raise CliUsageError("--employees needs --details (employees come from each company page).")
 
@@ -534,6 +664,11 @@ async def run_command(
         raise AuthenticationError(
             "No LinkedIn session or li_at cookie found. "
             "Run `linkedin-scraper auth status` or `linkedin-scraper auth login --help`."
+        )
+
+    if shortlisting:
+        return await _run_companies_shortlist(
+            args, industries, locations, source, browser_factory, scrapers, auth, db_connect
         )
 
     callback: ProgressCallback = (

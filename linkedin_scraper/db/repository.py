@@ -35,6 +35,7 @@ def build_find_query(
     size: Optional[str] = None,
     country: Optional[str] = None,
     verified: Any = ANY,
+    exclude_verified: Optional[Sequence[Any]] = None,
     founded_from: Optional[int] = None,
     founded_to: Optional[int] = None,
     limit: Optional[int] = 50,
@@ -45,6 +46,8 @@ def build_find_query(
 
     ``verified``: a :class:`VerifiedStatus` (or its string value) for checked
     rows, ``None`` for rows not checked yet, ``ANY`` (default) for no filter.
+    ``exclude_verified``: leave out rows with these statuses; unchecked
+    (NULL) rows are kept.
     ``ids``: only these business ids (exact match). ``limit=None`` means no limit.
     ``least_recently_checked`` orders unchecked rows first, then the oldest
     checks, so repeated re-verification runs move through the whole table.
@@ -69,6 +72,9 @@ def build_find_query(
     elif verified is not ANY:
         where.append("verified = %s")
         params.append(VerifiedStatus(verified).value)
+    if exclude_verified:
+        where.append("(verified IS NULL OR verified <> ALL(%s))")
+        params.append([VerifiedStatus(v).value for v in exclude_verified])
     if founded_from is not None:
         where.append("founded >= %s")
         params.append(founded_from)
