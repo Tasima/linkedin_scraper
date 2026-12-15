@@ -362,7 +362,13 @@ async def _run_feed(
     return EXIT_OK
 
 
-_VERIFIED_CHOICES = {"true": True, "false": False, "unchecked": None}
+_VERIFIED_CHOICES = {
+    "verified": "VERIFIED",
+    "not_found": "NOT_FOUND",
+    "deleted": "DELETED",
+    "moved": "MOVED",
+    "unchecked": None,
+}
 
 
 async def _run_db(
@@ -427,18 +433,23 @@ async def _run_db(
         # verify
         verbose = getattr(args, "verbose", False)
 
-        def report_progress(business: Any, found: Optional[bool]) -> None:
+        def report_progress(business: Any, status: Any) -> None:
             if verbose:
-                state = {True: "verified", False: "not found", None: "search failed"}[found]
+                state = status.value if status is not None else "check failed"
                 print(f"[db verify] {business.id}: {state}", file=sys.stderr, flush=True)
 
         async with browser_factory(**_browser_kwargs(args)) as browser:
             await _apply_auth(browser, source, auth["login_with_cookie"])
             scraper = scrapers["company_search"](browser.page, callback=SilentCallback())
+            resolve = None
+            if not args.no_direct_check:
+                resolve = scrapers["company"](browser.page, callback=SilentCallback()).resolve
             report = await verify_businesses(
                 repo,
                 search_with(scraper),
+                resolve=resolve,
                 limit=args.limit,
+                ids=args.ids,
                 delay=args.delay,
                 recheck=args.recheck,
                 on_result=report_progress,

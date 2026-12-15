@@ -121,14 +121,25 @@ docker compose up -d                        # creates the schema on first start
 linkedin-scraper db migrate                 # applies any newer migrations
 linkedin-scraper db import businesses.csv   # insert or refresh by id; keeps verification results
 linkedin-scraper db verify --limit 50 -v    # needs a LinkedIn session, like `companies`
-linkedin-scraper db find --city harare --size 11-50 --verified true
+linkedin-scraper db find --city harare --size 11-50 --verified verified
 ```
 
 The connection comes from `--dsn`, then `$DATABASE_URL` (environment or `.env`), then `postgresql://linkedin:linkedin@localhost:5432/linkedin`, which matches the compose defaults. Set `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` or `POSTGRES_PORT` in `.env` to change them.
 
 The CSV needs these columns: `id` (the LinkedIn slug), `linkedin_url`, `name`, `industry`, `size`, `founded`, `locality` (stored as `city`; a `city` column also works), `region`, `country` and `website`. Blank values are stored as NULL, and a `founded` of `0` is stored as NULL.
 
-`verified` is NULL until a business is checked. After that it is `true` when a search for its name (HQ filter: Zimbabwe) returns its `/company/<slug>` page, and `false` when it doesn't. `verified_at` records when the check ran. `db verify` saves each result as it goes. A rate limit (exit 4) or an expired session (exit 3) stops the run, and the next run carries on from there. LinkedIn caps searches per account, so verify in batches. `--recheck` re-checks rows that were already checked, oldest check first.
+`verified` is NULL until a business is checked. `db verify` first searches for the business's name with the Zimbabwe HQ filter. When the search misses, it opens the business's page directly to find out why, unless you pass `--no-direct-check`. The result is one of these statuses:
+
+| `verified` | Meaning |
+|---|---|
+| `VERIFIED` | The search returned the business's `/company/<slug>` page. |
+| `NOT_FOUND` | The search missed it, but the page exists. |
+| `DELETED` | The page redirects to `/company/unavailable/`. |
+| `MOVED` | The page redirects to another slug, which is saved in `resolved_linkedin_url`. |
+
+`verified_at` records when the check ran. `db verify` saves each result as it goes. A rate limit (exit 4) or an expired session (exit 3) stops the run, and the next run carries on from there. LinkedIn caps searches per account, so verify in batches. `--recheck` re-checks rows that were already checked, oldest check first. `--id SLUG` (repeatable) checks specific businesses whatever their state. `db find --verified` takes `verified`, `not_found`, `deleted`, `moved`, `unchecked` or `any`.
+
+`CompanyScraper` (and `linkedin-scraper company`) also recognises these redirects. A deleted page raises `ProfileNotFoundError` (exit 5). For a moved page, the returned `Company` has the new URL in `linkedin_url`.
 
 `db find` prints `Business` objects (`linkedin-scraper schema business`). Their `linkedin_url` is always `https://www.linkedin.com/company/<slug>/`, so it can be passed straight to `linkedin-scraper company` or `CompanyScraper.scrape`:
 
@@ -138,7 +149,7 @@ from linkedin_scraper.db import BusinessRepository, connect
 with connect() as conn:
     repo = BusinessRepository(conn)
     business = repo.get("washup-zimbabwe")
-    harare = repo.find(city="harare", verified=True, limit=20)   # verified=None: not checked yet
+    harare = repo.find(city="harare", verified="VERIFIED", limit=20)   # verified=None: not checked yet
     company = await CompanyScraper(browser.page).scrape(business.linkedin_url)
 ```
 
