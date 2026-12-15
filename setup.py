@@ -56,6 +56,8 @@ setup(
         'Operating System :: OS Independent',
     ],
     install_requires=basic_requirements,
+    extras_require={'db': ['psycopg[binary]>=3.1']},
+    package_data={'linkedin_scraper.db': ['migrations/*.sql']},
     include_package_data=True,
     entry_points={
         'console_scripts': [

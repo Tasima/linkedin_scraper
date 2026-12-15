@@ -17,7 +17,7 @@ from ..core.auth import (
 )
 from ..core.browser import BrowserManager
 from ..core.exceptions import AuthenticationError
-from ..models import Company, CompanySearchResult, Job, JobFeedItem, Person, Post
+from ..models import Business, Company, CompanySearchResult, Job, JobFeedItem, Person, Post
 from ..scrapers import (
     CompanyPostsScraper,
     CompanyScraper,
@@ -34,7 +34,7 @@ from ..scrapers.job_feed import (
     resolve_cutoff,
 )
 from .callbacks import StderrProgressCallback
-from .errors import EXIT_AUTH, EXIT_OK, EXIT_PARTIAL, CliUsageError
+from .errors import EXIT_AUTH, EXIT_OK, EXIT_PARTIAL, EXIT_RATE_LIMIT, CliUsageError
 from .session import (
     STDIN_COOKIE,
     AuthSource,
@@ -57,6 +57,7 @@ _SCHEMA_MODELS = {
     "post": Post,
     "job": Job,
     "feed": JobFeedItem,
+    "business": Business,
 }
 
 _SCRAPER_DEFAULTS = {
@@ -361,6 +362,95 @@ async def _run_feed(
     return EXIT_OK
 
 
+_VERIFIED_CHOICES = {"true": True, "false": False, "unchecked": None}
+
+
+async def _run_db(
+    args: Namespace,
+    env: Mapping[str, str],
+    cwd: Optional[Path],
+    home: Optional[Path],
+    browser_factory: Callable[..., Any],
+    scrapers: Mapping[str, Callable[..., Any]],
+    auth: Mapping[str, Callable[..., Any]],
+    db_connect: Optional[Callable[..., Any]],
+    stdin: Optional[TextIO],
+) -> int:
+    """`linkedin-scraper db ...`: only `verify` needs a browser and a session."""
+    from ..db import BusinessRepository, apply_migrations, import_csv
+    from ..db import ANY as ANY_VERIFIED
+    from ..db.verify import search_with, verify_businesses
+
+    if db_connect is None:
+        from ..db import connect as db_connect
+
+    out = getattr(args, "output", None)
+    compact = getattr(args, "compact", False)
+    sub = args.db_command
+
+    if sub == "find" and args.limit < 1:
+        raise CliUsageError("--limit must be 1 or more.")
+    if sub == "verify" and (args.limit < 1 or args.delay < 0):
+        raise CliUsageError("--limit must be 1 or more and --delay 0 or more.")
+    if sub == "import" and not Path(args.csv).is_file():
+        raise CliUsageError(f"CSV file not found: {args.csv}")
+
+    source = None
+    if sub == "verify":
+        source = _resolve_source(args, env, cwd, home, stdin)
+        if source is None:
+            raise AuthenticationError(
+                "No LinkedIn session or li_at cookie found. "
+                "Run `linkedin-scraper auth status` or `linkedin-scraper auth login --help`."
+            )
+
+    with db_connect(args.dsn) as conn:
+        repo = BusinessRepository(conn)
+        if sub == "migrate":
+            write_json_output({"applied": apply_migrations(conn)}, out, compact)
+            return EXIT_OK
+        if sub == "import":
+            imported = import_csv(conn, args.csv)
+            write_json_output({"imported": imported, "total": repo.count()}, out, compact)
+            return EXIT_OK
+        if sub == "find":
+            verified = _VERIFIED_CHOICES.get(args.verified, ANY_VERIFIED)
+            businesses = repo.find(
+                id=args.id, name=args.name, city=args.city, region=args.region,
+                industry=args.industry, size=args.size, verified=verified,
+                founded_from=args.founded_from, founded_to=args.founded_to,
+                limit=args.limit, offset=args.offset,
+            )
+            write_json_output([b.model_dump(mode="json") for b in businesses], out, compact)
+            return EXIT_OK
+
+        # verify
+        verbose = getattr(args, "verbose", False)
+
+        def report_progress(business: Any, found: Optional[bool]) -> None:
+            if verbose:
+                state = {True: "verified", False: "not found", None: "search failed"}[found]
+                print(f"[db verify] {business.id}: {state}", file=sys.stderr, flush=True)
+
+        async with browser_factory(**_browser_kwargs(args)) as browser:
+            await _apply_auth(browser, source, auth["login_with_cookie"])
+            scraper = scrapers["company_search"](browser.page, callback=SilentCallback())
+            report = await verify_businesses(
+                repo,
+                search_with(scraper),
+                limit=args.limit,
+                delay=args.delay,
+                recheck=args.recheck,
+                on_result=report_progress,
+            )
+        write_json_output(report.to_dict(), out, compact)
+        if report.stopped_reason and report.stopped_reason.startswith("RateLimitError"):
+            return EXIT_RATE_LIMIT
+        if report.stopped_reason:
+            return EXIT_AUTH
+        return EXIT_OK
+
+
 async def run_command(
     args: Namespace,
     *,
@@ -371,6 +461,7 @@ async def run_command(
     scraper_factories: Optional[Mapping[str, Callable[..., Any]]] = None,
     auth_funcs: Optional[Mapping[str, Callable[..., Any]]] = None,
     stdin: Optional[TextIO] = None,
+    db_connect: Optional[Callable[..., Any]] = None,
 ) -> int:
     """Dispatch a parsed CLI Namespace and return a semantic exit code."""
     resolved_env = os.environ if env is None else env
@@ -403,6 +494,12 @@ async def run_command(
         )
 
     scrapers = {**_SCRAPER_DEFAULTS, **(scraper_factories or {})}
+
+    if args.command == "db":
+        return await _run_db(
+            args, resolved_env, cwd, home, browser_factory, scrapers, auth,
+            db_connect, stdin,
+        )
 
     if args.command == "feed":
         return await _run_feed(

@@ -15,6 +15,7 @@ _ROOT_EPILOG = dedent(
       4. Scrape pure JSON:      linkedin-scraper person https://www.linkedin.com/in/williamhgates/
       5. Time-windowed feed:    linkedin-scraper feed --search "software engineer @ Toronto" --since-hours 24
       6. Find companies:        linkedin-scraper companies --industry mining --location zimbabwe
+      7. Business database:     linkedin-scraper db find --city harare --verified true
 
     AUTH PRECEDENCE (first match wins):
       1. --session PATH            Explicit Playwright storage_state JSON file
@@ -587,6 +588,120 @@ def build_parser() -> argparse.ArgumentParser:
         help="Pause between job-detail scrapes (default: 1.0).",
     )
 
+    # --- db ---
+    p_db = subparsers.add_parser(
+        "db",
+        help="Local Postgres business list: migrate, import a CSV, verify on LinkedIn, find.",
+        description=(
+            "Manage the local business database (needs `pip install linkedin_scraper[db]` "
+            "and `docker compose up -d`).\n"
+            "Connects to --dsn, else $DATABASE_URL (env or .env), else "
+            "postgresql://linkedin:linkedin@localhost:5432/linkedin."
+        ),
+        formatter_class=fmt,
+        parents=[sub_common],
+    )
+    db_common = argparse.ArgumentParser(add_help=False)
+    db_common.add_argument(
+        "--dsn", default=None, metavar="URL", help="Postgres connection URL (overrides $DATABASE_URL)."
+    )
+    db_sub = p_db.add_subparsers(dest="db_command", required=True)
+
+    db_sub.add_parser(
+        "migrate",
+        help="Apply pending schema migrations.",
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+
+    p_db_import = db_sub.add_parser(
+        "import",
+        help="Insert or refresh businesses from a CSV export (keeps verification results).",
+        epilog=dedent(
+            """
+            CSV columns: id, linkedin_url, name, industry, size, founded, locality (or city),
+            region, country, website. Rows are matched on id (the LinkedIn slug); re-importing
+            refreshes the descriptive columns and never resets verified / verified_at.
+
+            OUTPUT: {"imported": N, "total": N}
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+    p_db_import.add_argument("csv", help="Path to the CSV export.")
+
+    p_db_verify = db_sub.add_parser(
+        "verify",
+        help="Search LinkedIn for each unchecked business and record whether its page appears.",
+        epilog=dedent(
+            """
+            Searches LinkedIn companies for the business name (HQ: Zimbabwe) and sets
+            verified = true when the business's own /company/<slug> page is in the results,
+            false when it isn't. Each result is saved immediately; a rate limit or expired
+            session stops the run (exit 4 / 3) and the next run resumes from there.
+            LinkedIn limits searches per account, so verify in batches.
+
+            OUTPUT: {"checked", "found", "not_found", "failed": [ids], "stopped_reason"}
+
+            EXAMPLES:
+              linkedin-scraper db verify --limit 50
+              linkedin-scraper db verify --limit 200 --delay 12 --verbose
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+    p_db_verify.add_argument(
+        "--limit", type=int, default=100, help="Max businesses to check this run (default: 100)."
+    )
+    p_db_verify.add_argument(
+        "--delay",
+        type=float,
+        default=8.0,
+        metavar="SECONDS",
+        help="Base pause between searches, plus up to 50%% jitter (default: 8).",
+    )
+    p_db_verify.add_argument(
+        "--recheck",
+        action="store_true",
+        help="Also re-check businesses already checked, oldest check first.",
+    )
+
+    p_db_find = db_sub.add_parser(
+        "find",
+        help="Print businesses matching filters as a JSON array (no browser needed).",
+        epilog=dedent(
+            """
+            Text filters are case-insensitive exact matches; --name matches any part of the name.
+            Each object has a canonical linkedin_url ready for `linkedin-scraper company`.
+
+            EXAMPLES:
+              linkedin-scraper db find --id washup-zimbabwe
+              linkedin-scraper db find --city harare --size 11-50 --verified true
+              linkedin-scraper db find --region midlands --verified unchecked --limit 20
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+    p_db_find.add_argument("--id", default=None, help="LinkedIn slug, e.g. washup-zimbabwe.")
+    p_db_find.add_argument("--name", default=None, help="Part of the business name.")
+    p_db_find.add_argument("--city", default=None)
+    p_db_find.add_argument("--region", default=None)
+    p_db_find.add_argument("--industry", default=None)
+    p_db_find.add_argument("--size", default=None, help="LinkedIn size bucket, e.g. 11-50.")
+    p_db_find.add_argument(
+        "--verified",
+        choices=["true", "false", "unchecked", "any"],
+        default="any",
+        help="Verification state (default: any).",
+    )
+    p_db_find.add_argument("--founded-from", type=int, default=None, metavar="YEAR")
+    p_db_find.add_argument("--founded-to", type=int, default=None, metavar="YEAR")
+    p_db_find.add_argument("--limit", type=int, default=50, help="Max results (default: 50).")
+    p_db_find.add_argument("--offset", type=int, default=0)
+
     # --- schema ---
     p_schema = subparsers.add_parser(
         "schema",
@@ -608,7 +723,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_schema.add_argument(
         "model",
-        choices=["person", "company", "company_search", "post", "job", "feed", "all"],
+        choices=["person", "company", "company_search", "post", "job", "feed", "business", "all"],
         help="Model schema to print.",
     )
 

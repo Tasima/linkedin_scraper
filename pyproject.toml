@@ -36,6 +36,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+db = [
+    "psycopg[binary]>=3.1",
+]
 dev = [
     "pytest>=7.0.0",
     "pytest-asyncio>=0.21.0",
@@ -61,4 +64,8 @@ packages = [
     "linkedin_scraper.core",
     "linkedin_scraper.models",
     "linkedin_scraper.scrapers",
+    "linkedin_scraper.db",
 ]
+
+[tool.setuptools.package-data]
+"linkedin_scraper.db" = ["migrations/*.sql"]

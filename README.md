@@ -111,6 +111,37 @@ linkedin-scraper companies "gold" --industry 56 --location 101367137 --limit 20 
 
 The location filter is looser than "headquartered in": a Zimbabwe search also returns some companies whose listed location is Johannesburg, London or Perth but that operate in Zimbabwe. Check the `location` field if you need HQ only. LinkedIn shows about 100 pages of 10 results per search at most. If a search hits that ceiling, split it with keywords or narrower filters.
 
+### Local business database
+
+`db` keeps a list of businesses in a local Postgres database (the official `postgres:17` image via `docker-compose.yml`) and records whether each one's LinkedIn page turns up in a LinkedIn company search. It needs the `db` extra.
+
+```bash
+pip install -e ".[db]"
+docker compose up -d                        # creates the schema on first start
+linkedin-scraper db migrate                 # applies any newer migrations
+linkedin-scraper db import businesses.csv   # insert or refresh by id; keeps verification results
+linkedin-scraper db verify --limit 50 -v    # needs a LinkedIn session, like `companies`
+linkedin-scraper db find --city harare --size 11-50 --verified true
+```
+
+The connection comes from `--dsn`, then `$DATABASE_URL` (environment or `.env`), then `postgresql://linkedin:linkedin@localhost:5432/linkedin`, which matches the compose defaults. Set `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` or `POSTGRES_PORT` in `.env` to change them.
+
+The CSV needs these columns: `id` (the LinkedIn slug), `linkedin_url`, `name`, `industry`, `size`, `founded`, `locality` (stored as `city`; a `city` column also works), `region`, `country` and `website`. Blank values are stored as NULL, and a `founded` of `0` is stored as NULL.
+
+`verified` is NULL until a business is checked. After that it is `true` when a search for its name (HQ filter: Zimbabwe) returns its `/company/<slug>` page, and `false` when it doesn't. `verified_at` records when the check ran. `db verify` saves each result as it goes. A rate limit (exit 4) or an expired session (exit 3) stops the run, and the next run carries on from there. LinkedIn caps searches per account, so verify in batches. `--recheck` re-checks rows that were already checked, oldest check first.
+
+`db find` prints `Business` objects (`linkedin-scraper schema business`). Their `linkedin_url` is always `https://www.linkedin.com/company/<slug>/`, so it can be passed straight to `linkedin-scraper company` or `CompanyScraper.scrape`:
+
+```python
+from linkedin_scraper.db import BusinessRepository, connect
+
+with connect() as conn:
+    repo = BusinessRepository(conn)
+    business = repo.get("washup-zimbabwe")
+    harare = repo.find(city="harare", verified=True, limit=20)   # verified=None: not checked yet
+    company = await CompanyScraper(browser.page).scrape(business.linkedin_url)
+```
+
 ### Job feed
 
 `feed` runs one or more saved searches, pages through results newest-first, keeps postings inside a time window, deduplicates by posting id, and prints one flat JSON array of `{title, url, company, location, postedAt, description}`.
