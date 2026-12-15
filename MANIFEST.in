@@ -20,6 +20,7 @@ include pytest.ini
 
 # Include all Python files in the package
 recursive-include linkedin_scraper *.py
+recursive-include linkedin_scraper/db/migrations *.sql
 
 # Exclude build, test, and cache files
 global-exclude __pycache__

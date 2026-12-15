@@ -4,6 +4,7 @@ from .person import Person, Experience, Education, Contact, Accomplishment, Inte
 from .company import Company, CompanySearchResult, CompanySummary, Employee
 from .job import Job, JobFeedItem
 from .post import Post
+from .business import Business
 
 __all__ = [
     "Person",
@@ -19,4 +20,5 @@ __all__ = [
     "Job",
     "JobFeedItem",
     "Post",
+    "Business",
 ]
