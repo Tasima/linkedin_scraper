@@ -20,7 +20,7 @@ Fixes on top of upstream 3.1.4, each covered by a regression test in `tests/test
 - **Overlapping `feed` searches keep paging.** A page of jobs already collected by an earlier search no longer ends the current search.
 - **Python 3.8 imports again**, matching `requires-python >=3.8`.
 - `--version` reports the real version, `safe_click` actually retries, and job `company_linkedin_url` is always an absolute company URL.
-- **CI**: the test suite runs on Python 3.8, 3.11 and 3.13 for every push and pull request.
+- **CI**: the test suite runs on Python 3.8, 3.11 and 3.13 for every push and pull request, with a Postgres service for the database tests.
 
 ## Installation
 
@@ -184,6 +184,26 @@ linkedin-scraper db shortlist list audit --limit 0 --csv audit.csv
 - Row shape: `linkedin-scraper schema shortlist`. `location` is "city, region" for DB rows and LinkedIn's headquarters text for scraped rows.
 
 What was deliberately left out is listed in [docs/FOLLOWUPS.md](docs/FOLLOWUPS.md).
+
+### Discovery source for OpenOutFind
+
+`discovery` answers OpenOutFind's people searches in BetterContact Lead Finder's API shape, from a local Postgres index filled from LinkedIn company pages. OpenOutFind's walk, qualifier and export run unchanged against it. It needs Python 3.11+ and the `discovery` extra.
+
+```bash
+pip install -e ".[discovery]"
+linkedin-scraper db migrate                                # migration 004
+linkedin-scraper discovery index --city harare --limit 20  # company pages + People tabs
+linkedin-scraper discovery index --search gold --industry-id mining --location-id zimbabwe --country Zimbabwe
+linkedin-scraper discovery profiles --limit 50             # real titles and places, ~2 page loads each
+linkedin-scraper discovery stats
+LINKEDIN_DISCOVERY_TOKEN=... linkedin-scraper discovery serve -v
+```
+
+- Point the fork at it with `OPENOUTFIND_LEAD_FINDER_URL=http://127.0.0.1:8765/api/v2/lead_finder/async` and `OPENOUTFIND_LEAD_FINDER_KEY` set to the same token. Rows from this source are never shared with the OpenOutFind hub.
+- Matching is the fork's own: a copy of its analyzers, checked by a parity test against its `Terms.matches`. Filters it cannot search on are refused with a 422 and the reason, not answered with an empty page.
+- `discovery search --filters JSON` runs one search without HTTP. Rows conform to `linkedin-scraper schema discovery-row`.
+
+Field mapping, refusals, and what is still open: [docs/discovery-adapter.md](docs/discovery-adapter.md).
 
 ### Job feed
 

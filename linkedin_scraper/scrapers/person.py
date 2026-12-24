@@ -11,13 +11,26 @@ from playwright.async_api import Page
 from .base import BaseScraper
 from ..models import Person, Experience, Education, Accomplishment, Interest, Contact
 from ..callbacks import ProgressCallback, SilentCallback
-from ..core.exceptions import AuthenticationError, RateLimitError, ScrapingError
+from ..core.exceptions import (
+    AuthenticationError,
+    ProfileNotFoundError,
+    RateLimitError,
+    ScrapingError,
+)
 
 logger = logging.getLogger(__name__)
 
 # Errors that mean the session itself is unusable. They must reach the caller
 # unchanged instead of being swallowed per section or re-labelled.
 _FATAL_ERRORS = (AuthenticationError, RateLimitError)
+
+
+def _profile_url_of(url: str) -> Optional[str]:
+    """``https://www.linkedin.com/in/<handle>/`` if ``url`` is a profile page, else None."""
+    match = re.search(r"linkedin\.com/in/([^/?#]+)", url or "", re.IGNORECASE)
+    if not match or match.group(1).lower() in ("unavailable", "me"):
+        return None
+    return f"https://www.linkedin.com/in/{match.group(1)}/"
 
 
 def _normalize_profile_url(url: str) -> str:
@@ -74,8 +87,8 @@ class PersonScraper(BaseScraper):
             await self.page.wait_for_selector("main", timeout=10000)
             await self.wait_and_focus(1)
 
-            # Get name and location
-            name, location = await self._get_name_and_location()
+            # Get name, location and headline
+            name, location, headline = await self._get_name_and_location()
             await self.callback.on_progress(f"Got name: {name}", 20)
 
             # Check open to work
@@ -110,6 +123,7 @@ class PersonScraper(BaseScraper):
             person = Person(
                 linkedin_url=linkedin_url,
                 name=name,
+                headline=headline,
                 location=location,
                 about=about,
                 open_to_work=open_to_work,
@@ -132,8 +146,54 @@ class PersonScraper(BaseScraper):
             await self.callback.on_error(e)
             raise ScrapingError(f"Failed to scrape person profile: {e}") from e
 
-    async def _get_name_and_location(self) -> tuple[str, Optional[str]]:
-        """Extract name and location from the profile top card."""
+    async def scrape_summary(self, linkedin_url: str) -> Person:
+        """Scrape only the top card (name, headline, location) and the experience list.
+
+        About two page loads instead of the dozen ``scrape`` makes, for callers that
+        need who someone is and where they work, such as the discovery index. The
+        returned ``linkedin_url`` is the profile URL the visit landed on, so a member-id
+        or renamed URL comes back as the profile's current one.
+
+        Raises:
+            ProfileNotFoundError: the profile no longer exists (LinkedIn left /in/)
+            AuthenticationError, RateLimitError: unchanged, as in ``scrape``
+            ScrapingError: any other failure
+        """
+        await self.callback.on_start("person", linkedin_url)
+        profile_url = _normalize_profile_url(linkedin_url)
+        try:
+            await self.navigate_and_wait(profile_url)
+            await self.ensure_logged_in()
+            await self.check_rate_limit()
+            landed = _profile_url_of(self.page.url)
+            if landed is None:
+                raise ProfileNotFoundError(
+                    f"Profile not found: {linkedin_url} redirected to {self.page.url}"
+                )
+            await self.page.wait_for_selector("main", timeout=10000)
+            await self.wait_and_focus(1)
+            name, location, headline = await self._get_name_and_location()
+            await self.callback.on_progress(f"Got name: {name}", 40)
+            experiences = await self._get_experiences(landed)
+            await self.callback.on_progress(f"Got {len(experiences)} experiences", 90)
+            person = Person(
+                linkedin_url=landed,
+                name=name,
+                headline=headline,
+                location=location,
+                experiences=experiences,
+            )
+            await self.callback.on_complete("person", person)
+            return person
+        except (*_FATAL_ERRORS, ProfileNotFoundError) as e:
+            await self.callback.on_error(e)
+            raise
+        except Exception as e:
+            await self.callback.on_error(e)
+            raise ScrapingError(f"Failed to scrape person summary: {e}") from e
+
+    async def _get_name_and_location(self) -> tuple[str, Optional[str], Optional[str]]:
+        """Extract name, location and headline from the profile top card."""
         try:
             data = await self.page.evaluate("""() => {
                 const main = document.querySelector('main');
@@ -182,7 +242,7 @@ class PersonScraper(BaseScraper):
             data = None
 
         if data and data.get("name"):
-            return data["name"], data.get("location") or None
+            return data["name"], data.get("location") or None, data.get("headline") or None
 
         # Fallback to legacy selectors
         try:
@@ -190,10 +250,11 @@ class PersonScraper(BaseScraper):
             location = await self.safe_extract_text(
                 ".text-body-small.inline.t-black--light.break-words", default=""
             )
-            return name, location if location else None
+            headline = await self.safe_extract_text(".text-body-medium.break-words", default="")
+            return name, location if location else None, headline or None
         except Exception as e:
             logger.warning(f"Error getting name/location: {e}")
-            return "Unknown", None
+            return "Unknown", None, None
 
     async def _check_open_to_work(self) -> bool:
         """Check if profile has an open-to-work badge."""

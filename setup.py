@@ -56,7 +56,11 @@ setup(
         'Operating System :: OS Independent',
     ],
     install_requires=basic_requirements,
-    extras_require={'db': ['psycopg[binary]>=3.1']},
+    extras_require={
+        'db': ['psycopg[binary]>=3.1'],
+        # Keep in sync with pyproject.toml; icu4py has wheels for Python 3.11+ only.
+        'discovery': ['psycopg[binary]>=3.1', "icu4py>=1.2.0,<2; python_version>='3.11'"],
+    },
     package_data={'linkedin_scraper.db': ['migrations/*.sql']},
     include_package_data=True,
     entry_points={

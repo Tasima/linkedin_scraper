@@ -839,6 +839,251 @@ def build_parser() -> argparse.ArgumentParser:
         help='Write the rows to this CSV file and print {"written": N, "path": ...} instead.',
     )
 
+    # --- discovery ---
+    p_discovery = subparsers.add_parser(
+        "discovery",
+        help="Answer OpenOutFind's discovery searches (Lead Finder's API) from a local index.",
+        description=(
+            "A local discovery source for OpenOutFind: a Postgres index of people and their "
+            "employers, filled from LinkedIn company pages, and a loopback HTTP service that "
+            "answers OpenOutFind's Lead Finder searches from it.\n"
+            "Needs Python 3.11+, `pip install linkedin_scraper[discovery]`, and a migrated "
+            "database (`linkedin-scraper db migrate`). Field mapping and gaps: "
+            "docs/discovery-adapter.md."
+        ),
+        epilog=dedent(
+            """
+            WORKFLOW:
+              1. linkedin-scraper discovery index --city harare --limit 20     (fill: People tabs)
+              2. linkedin-scraper discovery profiles --limit 50                 (refine titles, places)
+              3. linkedin-scraper discovery stats                               (what a search can reach)
+              4. LINKEDIN_DISCOVERY_TOKEN=... linkedin-scraper discovery serve  (answer OpenOutFind)
+
+            OpenOutFind side: OPENOUTFIND_LEAD_FINDER_URL=http://127.0.0.1:8765/api/v2/lead_finder/async
+            and OPENOUTFIND_LEAD_FINDER_KEY=<the same token>. Rows from this source are never
+            shared with the OpenOutFind hub.
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common],
+    )
+    disc_sub = p_discovery.add_subparsers(dest="discovery_command", required=True)
+
+    p_disc_index = disc_sub.add_parser(
+        "index",
+        help="Scrape company pages and their People tabs into the discovery index.",
+        epilog=dedent(
+            """
+            COMPANIES (one source per run):
+              default          the businesses table (filters as in `db find`; DELETED and
+                               MOVED pages skipped; --limit counts companies not indexed yet)
+              --url URL        these company pages (repeatable)
+              --search / --industry-id / --location-id
+                               a LinkedIn company search (aliases as in `companies`:
+                               mining, zimbabwe); results found in businesses are linked to them
+
+            Each company page is opened with its People tab (up to --employees cards). A card
+            gives a name, a headline and a profile link: the title is read from the headline,
+            the seniority from that title, and the country taken from the company
+            (businesses.country, else a headquarters naming a listed country, else --country).
+            Member-id links (/in/ACoA...) are skipped. Companies indexed before are skipped
+            unless --recheck. Each company is saved as it is scraped; a rate limit or expired
+            session stops the run (exit 4 / 3) and the next run carries on.
+
+            OUTPUT: {"targets", "companies", "people_added", "people_updated", "skipped_indexed",
+                     "skipped_member_ids", "failed": [urls], "stopped_reason"}
+
+            EXAMPLES:
+              linkedin-scraper discovery index --city harare --limit 20
+              linkedin-scraper discovery index --url https://www.linkedin.com/company/econet-wireless/
+              linkedin-scraper discovery index --search gold --industry-id mining --location-id zimbabwe --search-limit 10 --country Zimbabwe
+              linkedin-scraper discovery index --id washup-zimbabwe --recheck --employees 200 -v
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+    g_from_db = p_disc_index.add_argument_group("from the businesses table (default)")
+    g_from_db.add_argument("--id", default=None, help="LinkedIn slug, e.g. washup-zimbabwe.")
+    g_from_db.add_argument("--name", default=None, help="Part of the business name.")
+    g_from_db.add_argument("--city", default=None)
+    g_from_db.add_argument("--region", default=None)
+    g_from_db.add_argument("--industry", default=None)
+    g_from_db.add_argument("--size", default=None, help="LinkedIn size bucket, e.g. 11-50.")
+    g_from_db.add_argument(
+        "--verified",
+        choices=["verified", "not_found", "unchecked", "any"],
+        default="any",
+        help="Verification state (default: any; DELETED and MOVED are always left out).",
+    )
+    g_from_db.add_argument(
+        "--limit", type=int, default=20, help="Max companies to scrape this run (default: 20)."
+    )
+    g_from_url = p_disc_index.add_argument_group("from URLs")
+    g_from_url.add_argument(
+        "--url", action="append", default=None, metavar="URL",
+        help="A LinkedIn company page; repeat for several.",
+    )
+    g_from_search = p_disc_index.add_argument_group("from a LinkedIn company search")
+    g_from_search.add_argument("--search", default=None, metavar="KEYWORDS", help="Search keywords.")
+    g_from_search.add_argument(
+        "--industry-id", action="append", default=None, metavar="ID|ALIAS",
+        help="Industry filter; repeat for several (e.g. 56 or 'mining').",
+    )
+    g_from_search.add_argument(
+        "--location-id", action="append", default=None, metavar="ID|ALIAS",
+        help="Headquarters location filter; repeat for several (e.g. 101367137 or 'zimbabwe').",
+    )
+    g_from_search.add_argument(
+        "--search-limit", type=int, default=20, metavar="N",
+        help="Max search results to scrape (default: 20).",
+    )
+    p_disc_index.add_argument(
+        "--country", default=None, metavar="NAME",
+        help="Country for companies whose businesses row and headquarters name none, e.g. Zimbabwe.",
+    )
+    p_disc_index.add_argument(
+        "--employees", type=int, default=100, metavar="N",
+        help="Max People-tab cards per company (default: 100).",
+    )
+    p_disc_index.add_argument(
+        "--recheck", action="store_true", help="Scrape companies indexed before again."
+    )
+    p_disc_index.add_argument(
+        "--delay", type=float, default=8.0, metavar="SECONDS",
+        help="Base pause between company pages, plus up to 50%% jitter (default: 8).",
+    )
+
+    p_disc_profiles = disc_sub.add_parser(
+        "profiles",
+        help="Visit indexed people's profiles to replace guessed titles and places.",
+        epilog=dedent(
+            """
+            Visits people not visited yet, longest-waiting first (top card and experience,
+            about two page loads each), and writes:
+              headline   the profile's
+              job_title  the first experience at the indexed company (else the headline guess stays)
+              place      state and country from the profile's location (else the company's stays)
+            A profile that no longer exists is removed; one found under a new URL is re-keyed.
+            A rate limit or expired session stops the run (exit 4 / 3); the next run carries on.
+
+            OUTPUT: {"visited", "titles_from_profile", "places_from_profile", "rekeyed",
+                     "removed": [urls], "failed": [urls], "stopped_reason"}
+
+            EXAMPLES:
+              linkedin-scraper discovery profiles --limit 50
+              linkedin-scraper discovery profiles --country Zimbabwe --limit 200 --delay 12 -v
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+    p_disc_profiles.add_argument(
+        "--limit", type=int, default=50, help="Max profiles to visit this run (default: 50)."
+    )
+    p_disc_profiles.add_argument(
+        "--country", default=None, metavar="NAME", help="Only people filed under this country."
+    )
+    p_disc_profiles.add_argument(
+        "--delay", type=float, default=8.0, metavar="SECONDS",
+        help="Base pause between profiles, plus up to 50%% jitter (default: 8).",
+    )
+
+    p_disc_serve = disc_sub.add_parser(
+        "serve",
+        help="Answer Lead Finder submit/poll requests from the index over HTTP.",
+        epilog=dedent(
+            """
+            API (what OpenOutFind's bettercontact.search_and_poll expects):
+              POST /api/v2/lead_finder/async        {"filters", "limit", "offset"} -> {"request_id"}
+              GET  /api/v2/lead_finder/async/<id>   -> {"status": "terminated", "leads": [rows],
+                                                        "summary": {"leads_found": N},
+                                                        "credits_consumed": 0, "source": "linkedin_scraper"}
+            Every request needs X-API-Key: $LINKEDIN_DISCOVERY_TOKEN (env or .env).
+            Refusals: 401 wrong key, 422 bad filters (the reason as text), 400 bad JSON,
+            404 unknown or expired search, 503 the database is down.
+            Rows conform to `linkedin-scraper schema discovery-row`.
+
+            Binds 127.0.0.1 unless --allow-remote. Refuses to start while rows were written by
+            another analyzer version (run `discovery reindex`). -v logs one line per search
+            (filters, count, time), never the key or row contents.
+
+            EXAMPLES:
+              LINKEDIN_DISCOVERY_TOKEN=$(openssl rand -hex 24) linkedin-scraper discovery serve -v
+              linkedin-scraper discovery serve --port 9000
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+    p_disc_serve.add_argument("--host", default="127.0.0.1", help="Address to bind (default: 127.0.0.1).")
+    p_disc_serve.add_argument("--port", type=int, default=8765, help="Port (default: 8765).")
+    p_disc_serve.add_argument(
+        "--allow-remote", action="store_true",
+        help="Allow a --host other than loopback (the index holds scraped personal data).",
+    )
+
+    p_disc_search = disc_sub.add_parser(
+        "search",
+        help="Run one Lead Finder search against the index and print the finished body.",
+        epilog=dedent(
+            """
+            FILTERS (Lead Finder's keys; each holds one include value):
+              lead_job_title       {"include": ["procurement manager"]}   all words, any order
+              company_keywords     {"include": ["mining"]}                a phrase inside one tag
+              lead_location        {"include": ["Harare, Zimbabwe"]}      "[state, ]country" (list spelling)
+              lead_seniority       {"include": ["director"]}              one of the 12 seniorities
+              company_linkedin_url {"include": ["https://www.linkedin.com/company/<slug>"]}
+              company_headcount_min / company_headcount_max   integers (band overlap)
+
+            OUTPUT: {"status": "terminated", "leads": [rows], "summary": {"leads_found": N},
+                     "credits_consumed": 0, "source": "linkedin_scraper"}; rows conform to
+                     `linkedin-scraper schema discovery-row`.
+
+            EXAMPLES:
+              linkedin-scraper discovery search --filters '{"lead_location": {"include": ["Zimbabwe"]}}'
+              linkedin-scraper discovery search --filters '{"lead_job_title": {"include": ["engineer"]}, "lead_location": {"include": ["Harare, Zimbabwe"]}}' --limit 5
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+    p_disc_search.add_argument("--filters", required=True, metavar="JSON", help="The filters object.")
+    p_disc_search.add_argument("--limit", type=int, default=200, help="Rows per page, 1-200 (default: 200).")
+    p_disc_search.add_argument("--offset", type=int, default=0, help="Rows to skip (default: 0).")
+
+    disc_sub.add_parser(
+        "stats",
+        help="Print what the index holds: people, companies, coverage by field and country.",
+        epilog=dedent(
+            """
+            OUTPUT: {"people": {...counts}, "companies": {...counts},
+                     "live_people_by_country", "live_people_by_seniority",
+                     "companies_by_source", "stale_rows", "analyzer_version"}
+
+            EXAMPLES:
+              linkedin-scraper discovery stats
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+
+    disc_sub.add_parser(
+        "reindex",
+        help="Recompute every analyzed column (after the analyzers or seniority rules change).",
+        epilog=dedent(
+            """
+            OUTPUT: {"companies": N, "people": N}
+
+            EXAMPLES:
+              linkedin-scraper discovery reindex
+            """
+        ).strip(),
+        formatter_class=fmt,
+        parents=[sub_common, db_common],
+    )
+
     # --- schema ---
     p_schema = subparsers.add_parser(
         "schema",
@@ -860,7 +1105,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_schema.add_argument(
         "model",
-        choices=["person", "company", "company_search", "post", "job", "feed", "business", "shortlist", "all"],
+        choices=[
+            "person", "company", "company_search", "post", "job", "feed", "business",
+            "shortlist", "discovery-row", "all",
+        ],
         help="Model schema to print.",
     )
 
