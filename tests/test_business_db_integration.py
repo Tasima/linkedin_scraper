@@ -36,7 +36,8 @@ CSV = (
 def conn(tmp_path):
     with connect(DSN) as c:
         c.execute(
-            "DROP TABLE IF EXISTS site_creation_shortlist, audit_shortlist, businesses, schema_migrations"
+            "DROP TABLE IF EXISTS discovery_people, discovery_companies, site_creation_shortlist, "
+            "audit_shortlist, businesses, schema_migrations"
         )
         apply_migrations(c)
         yield c
@@ -124,7 +125,8 @@ def test_migration_002_converts_booleans(tmp_path):
     )
     with connect(DSN) as c:
         c.execute(
-            "DROP TABLE IF EXISTS site_creation_shortlist, audit_shortlist, businesses, schema_migrations"
+            "DROP TABLE IF EXISTS discovery_people, discovery_companies, site_creation_shortlist, "
+            "audit_shortlist, businesses, schema_migrations"
         )
         apply_migrations(c, only_001)
         c.execute(
