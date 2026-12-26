@@ -12,6 +12,7 @@ from linkedin_scraper.discovery.rows import (
     normalize_profile_url,
     parse_location,
     size_band,
+    search_tags,
     tags_from_specialties,
     title_from_headline,
     row_for,
@@ -152,6 +153,17 @@ def test_tags_from_specialties_never_hold_a_comma():
     assert tags_from_specialties(None) == []
 
 
+@pytest.mark.parametrize("specialties, industry, tags", [
+    (["Asset Finance"], "Banking", ["Asset Finance", "Banking"]),
+    ([], "Leisure, Travel & Tourism", ["Leisure", "Travel & Tourism"]),  # no tag holds a comma
+    (["banking", "Loans"], "Banking", ["banking", "Loans"]),  # the firm's own spelling stays
+    (["Loans"], None, ["Loans"]),
+    (None, "", []),
+])
+def test_search_tags_are_the_specialties_then_the_industry(specialties, industry, tags):
+    assert search_tags(specialties, industry) == tags
+
+
 def test_vocab_matches_the_fork():
     assert len(COUNTRIES) == 207
     assert len(SENIORITIES) == 12
@@ -198,7 +210,7 @@ def test_row_for_reproduces_appendix_c():
         "company_name": "Acme",
         "company_domain": "acme.com",
         "company_industry": "Software",
-        "company_keywords": ["social", "metaverse"],
+        "company_keywords": ["social", "metaverse", "Software"],
         "company_employees_range_start": 11,
         "company_employees_range_end": 50,
         "company_linkedin_url": "https://www.linkedin.com/company/acme",

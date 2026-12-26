@@ -108,6 +108,25 @@ def test_searches_match_like_the_forks_matcher(index):
     assert _search(index, lead_location={"include": ["United States"]}) == ([], 0)
 
 
+def test_industry_is_searched_as_a_tag_and_kept_apart_from_the_specialties(index):
+    bank = _company("https://www.linkedin.com/company/bank", "bank", [], 51, 200)
+    bank.industry = "Banking"
+    index.upsert_company(bank)
+    index.upsert_person(_person("teller", bank.linkedin_url, "Teller"))
+    rows, count = index.search(parse_filters({"company_keywords": {"include": ["banking"]}}))
+    assert count == 1 and rows[0]["company_keywords"] == ["Banking"]
+    assert index.conn.execute("SELECT tags FROM discovery_companies").fetchone()["tags"] == []
+    companies = index.stats()["companies"]
+    assert (companies["with_specialties"], companies["with_tags"]) == (0, 1)
+
+    # Rows written before the industry counted are brought up to date without a scrape.
+    index.conn.execute("UPDATE discovery_companies SET tag_phrases = '{}', analyzer_version = 1")
+    assert index.stale_rows() == 1
+    index.reindex()
+    assert index.stale_rows() == 0
+    assert _search(index, company_keywords={"include": ["banking"]}) == (["teller"], 1)
+
+
 def test_headcount_band_overlaps(index):
     _seed(index)
     assert _search(index, company_headcount_min=1, company_headcount_max=50)[0] == ["roaster", "shop"]
@@ -144,7 +163,7 @@ def test_rows_come_back_in_lead_finder_shape(index):
         "company_name": "Acme",
         "company_domain": "acme.co.zw",
         "company_industry": "Mining",
-        "company_keywords": ["Gold Mining", "Exploration"],
+        "company_keywords": ["Gold Mining", "Exploration", "Mining"],
         "company_employees_range_start": 51,
         "company_employees_range_end": 200,
         "company_linkedin_url": ACME,

@@ -66,6 +66,7 @@ COMPANIES = {
     "shop": ["e-commerce logistics", "Last-Mile Delivery"],
     "bare": [],
 }
+INDUSTRIES = {"beans": "Food & Beverages", "roast": "Leisure, Travel & Tourism", "bare": "Mining"}
 
 PEOPLE = [
     # (handle, company, job title, headline, state, country)
@@ -92,7 +93,8 @@ TITLES = ["", "ceo", "cofounder", "co-founder", "head procurement", "procurement
           "engineer", "senior engineer", "manager", "e commerce", "ecommerce", "of the",
           "roaster", "managing director"]
 TAGS = ["", "mining", "gold mining", "mining gold", "coffee roasters", "roasters coffee",
-        "coffee roasting", "e commerce", "ecommerce", "coffee", "the"]
+        "coffee roasting", "e commerce", "ecommerce", "coffee", "the",
+        "food beverages", "travel & tourism", "leisure travel"]
 PLACES = ["", "Zimbabwe", "Harare Province, Zimbabwe", "California, United States",
           "United States", "South Africa", "Gauteng, South Africa", "Côte d'Ivoire"]
 SENIORITIES = ["", "c_suite", "founder", "head", "manager", "senior", "vp", "owner", "intern"]
@@ -110,7 +112,7 @@ def seeded():
         for slug, tags in COMPANIES.items():
             index.upsert_company(CompanyRecord(
                 linkedin_url=f"https://www.linkedin.com/company/{slug}", slug=slug, source="url",
-                name=slug.title(), tags=tags, employees_min=11, employees_max=50,
+                name=slug.title(), tags=tags, industry=INDUSTRIES.get(slug), employees_min=11, employees_max=50,
             ))
         for handle, company, title, headline, state, country in PEOPLE:
             index.upsert_person(PersonRecord(

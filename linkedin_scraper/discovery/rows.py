@@ -22,7 +22,7 @@ any Python the package supports.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import quote, unquote, urlsplit
 
 from pydantic import BaseModel, Field
@@ -216,6 +216,16 @@ def tags_from_specialties(text: Optional[str]) -> List[str]:
     return tags
 
 
+def search_tags(specialties: Optional[Sequence[str]], industry: Optional[str]) -> List[str]:
+    """Every tag a company is found by: its specialties, then LinkedIn's industry label.
+
+    OpenOutFind has no industry filter and its composed searches always hold a tag, so a
+    company that lists no specialties would never be found. A label with commas is
+    several tags, as a specialty would be.
+    """
+    return tags_from_specialties(",".join([*(specialties or []), industry or ""]))
+
+
 # -- the row ------------------------------------------------------------------
 
 
@@ -249,7 +259,7 @@ class LeadFinderRow(BaseModel):
         default=None, description="LinkedIn's industry label."
     )
     company_keywords: List[str] = Field(
-        default_factory=list, description="The company's specialties, one tag per item."
+        default_factory=list, description="The company's specialties, then its industry, one tag per item."
     )
     company_employees_range_start: Optional[int] = None
     company_employees_range_end: Optional[int] = None
@@ -279,7 +289,7 @@ def row_for(record: Mapping[str, Any]) -> Dict[str, Any]:
         company_name=record.get("company_name"),
         company_domain=record.get("company_domain"),
         company_industry=record.get("company_industry"),
-        company_keywords=list(record.get("company_tags") or []),
+        company_keywords=search_tags(record.get("company_tags"), record.get("company_industry")),
         company_employees_range_start=record.get("employees_min"),
         company_employees_range_end=record.get("employees_max"),
         company_linkedin_url=record.get("company_linkedin_url"),
@@ -301,6 +311,7 @@ __all__ = [
     "parse_location",
     "profile_handle",
     "row_for",
+    "search_tags",
     "size_band",
     "tags_from_specialties",
     "title_from_headline",

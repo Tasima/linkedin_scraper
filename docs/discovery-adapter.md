@@ -103,7 +103,7 @@ Two passes fill the index. `discovery index` reads company pages and their Peopl
 | `contact_industry` | never set: profiles no longer show one | never set |
 | `company_name`, `company_industry` | the company page | — |
 | `company_domain` | the website's host, `www.` dropped. **None** for social and link-hub hosts (Facebook, Instagram, linktr.ee, wa.me, …), which would file every such company under one OpenOutFind company | — |
-| `company_keywords` | the specialties, split on commas, a leading `and` dropped, deduplicated. No tag holds a comma | — |
+| `company_keywords` | the specialties, then LinkedIn's industry label, split on commas, a leading `and` dropped, deduplicated. No tag holds a comma | — |
 | `company_employees_range_start`/`_end` | the size band (`51-200 employees` → 51, 200; `10,001+` → 10001, open) | — |
 | `company_linkedin_url`, `company_description`, `company_head_quarters_city`/`_country` | the company page | — |
 
@@ -116,7 +116,7 @@ Every value is cut to the fork's 200-character column limits. A missing value is
 ## Keeping in step with the fork
 
 - **Analyzers.** When the fork changes `core/pipeline/analyzers.py`, copy it over `linkedin_scraper/discovery/analyzers.py`, keeping the header with the new commit. Bump `ANALYZER_VERSION` in `discovery/index.py`, then run `linkedin-scraper discovery reindex`. The server refuses to start until every row is reindexed.
-- **Seniority rules.** Same: bump `ANALYZER_VERSION` and reindex.
+- **Seniority rules, and which tags a company gets (`rows.search_tags`).** Same: bump `ANALYZER_VERSION` and reindex.
 - **Countries.** `discovery/vocab.py` holds a copy of the fork's `COUNTRIES` (207 names) and `as_place`. Re-copy when the fork changes them.
 - **The parity test** catches drift in matching: run it after any of the above.
 
@@ -127,6 +127,6 @@ Calls made for this source (each consistent with the fork's matcher, which ignor
 - Headcount matches on band overlap. Lead Finder's own semantics here are unmeasured.
 - A state search counts stateless rows of the country, as the fork's matcher does. Until `profiles` fills in states, a state search counts about as many people as its country.
 - A company search run without `--country` leaves people at companies whose HQ names no country without a country. They don't match place searches until `profiles` reaches them. That is honest, but they stay invisible to the walk meanwhile.
-- No industry-as-tag fallback for companies without specialties. `discovery stats` reports how many companies have tags, so the call can be made with numbers.
+- The industry label is a tag of every company, beside its specialties. OpenOutFind's composed searches always hold a tag, so companies without specialties were never found: in the first 40 Harare companies, 158 of 291 people. The label is broad and sometimes wrong. The `tags` column still holds the specialties alone, and `discovery stats` counts both (`with_specialties`, `with_tags`).
 
 Open items are in [FOLLOWUPS.md](FOLLOWUPS.md#discovery-adapter-for-openoutfind).

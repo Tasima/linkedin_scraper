@@ -33,7 +33,7 @@ Added in migration `004_discovery_index.sql`, `linkedin_scraper/discovery/` and 
 ### Left out when planning
 
 1. **No people search.** The index fills from company People tabs only, so it holds only staff of companies someone chose to index. LinkedIn's people search (`/search/results/people/`) would reach people at unindexed companies, at a much higher risk of account limits. *To do:* a `PeopleSearchScraper` feeding `upsert_person` with `title_source='headline'`, behind its own command and delay.
-2. **No industry-as-tag fallback.** A company without specialties has no tags, so it never matches a `company_keywords` search. *To do:* if `discovery stats` shows many companies without tags, add the industry label as a tag (and say so in the row's provenance).
+2. **Industry as a tag.** Done: every company's industry label is a tag beside its specialties.
 3. **The fork's size prior assumes LinkedIn-wide counts.** OpenOutFind's `keyword_guess.COUNTS_MEAN` and `MARKET_PEOPLE` describe everyone on LinkedIn in a country. Against a local index, its early guesses are too large until counted searches correct its beliefs. *To do (fork):* scale or reword the prior when a custom discovery URL is set.
 4. **The fork's request budget throttles a local source.** The fork allows 15 discovery requests a minute per process, sized for BetterContact. A round is about 8 requests, so it is harmless and left as it is. *To do (fork):* lift the budget for a loopback URL if rounds grow.
 

@@ -22,12 +22,12 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from . import analyzers
 from .query import Query, RequestRefused
-from .rows import row_for
+from .rows import row_for, search_tags
 from .seniority import seniority_for
 
-# Bump when analyzers.py (a copy of the fork's) or the seniority rules change; the
+# Bump when analyzers.py (a copy of the fork's), the seniority rules or search_tags change; the
 # server refuses to start until `discovery reindex` has recomputed every row.
-ANALYZER_VERSION = 1
+ANALYZER_VERSION = 2
 
 # The fork's ``discovery._LETTER``: a headline with no letter is a placeholder.
 _LETTER = re.compile(r"[^\W\d_]")
@@ -52,7 +52,7 @@ class CompanyRecord:
     employees_max: Optional[int] = None
     hq_city: Optional[str] = None
     hq_country: Optional[str] = None
-    tags: List[str] = field(default_factory=list)
+    tags: List[str] = field(default_factory=list)  # specialties only; see rows.search_tags
 
 
 @dataclass
@@ -280,7 +280,7 @@ class DiscoveryIndex:
 
     def upsert_company(self, record: CompanyRecord) -> None:
         values = asdict(record)
-        values["tag_phrases"] = tag_phrases(record.tags)
+        values["tag_phrases"] = tag_phrases(search_tags(record.tags, record.industry))
         values["analyzer_version"] = ANALYZER_VERSION
         values["scraped_at"] = self.clock()
         self.conn.execute(
@@ -387,7 +387,7 @@ class DiscoveryIndex:
     def reindex(self) -> Dict[str, int]:
         """Recompute every analyzed column with this copy of the analyzers."""
         companies = self.conn.execute(
-            "SELECT linkedin_url, tags FROM discovery_companies"
+            "SELECT linkedin_url, tags, industry FROM discovery_companies"
         ).fetchall()
         people = self.conn.execute(
             "SELECT profile_url, job_title, headline, state FROM discovery_people"
@@ -397,7 +397,10 @@ class DiscoveryIndex:
                 self.conn.execute(
                     "UPDATE discovery_companies SET tag_phrases = %s, analyzer_version = %s"
                     " WHERE linkedin_url = %s",
-                    (tag_phrases(company["tags"] or []), ANALYZER_VERSION, company["linkedin_url"]),
+                    (
+                        tag_phrases(search_tags(company["tags"], company["industry"])),
+                        ANALYZER_VERSION, company["linkedin_url"],
+                    ),
                 )
             for person in people:
                 analyzed = analyze_person(person)
@@ -426,7 +429,8 @@ class DiscoveryIndex:
         ).fetchone()
         companies = self.conn.execute(
             "SELECT count(*) AS companies,"
-            " count(*) FILTER (WHERE cardinality(tags) > 0) AS with_tags,"
+            " count(*) FILTER (WHERE cardinality(tags) > 0) AS with_specialties,"
+            " count(*) FILTER (WHERE cardinality(tag_phrases) > 0) AS with_tags,"
             " count(domain) AS with_domain,"
             " count(employees_min) AS with_band,"
             " count(hq_country) AS with_country"
