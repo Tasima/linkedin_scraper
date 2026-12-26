@@ -187,6 +187,22 @@ def _class_text(card, class_name: str) -> Optional[str]:
     return None
 
 
+# Lines LinkedIn adds under a card, which are not the person's headline.
+_CARD_NOTE_RE = re.compile(r"(?:\bmutual connections?$|^Based on your profile$)", re.IGNORECASE)
+
+
+def _employee_card(anchor):
+    """The card around a profile link: an <li>, or since late 2026 a role="listitem" div.
+
+    The page's highlights and suggested companies are such divs too, and show a face with
+    a profile link. They also link to a company page, which an employee's card doesn't.
+    """
+    found = anchor.xpath('ancestor::*[self::li or @role="listitem"][1]')
+    if not found or (found[0].tag != "li" and found[0].xpath('.//a[contains(@href, "/company/")]')):
+        return None
+    return found[0]
+
+
 def _employee_fields(card) -> Tuple[Optional[str], Optional[str]]:
     """(name, headline) from a People-tab card, read from DOM text (never clamped)."""
     name = _class_text(card, "artdeco-entity-lockup__title")
@@ -200,7 +216,8 @@ def _employee_fields(card) -> Tuple[Optional[str], Optional[str]]:
         name = chunks[0]
     if not headline:
         for chunk in chunks:
-            if chunk == name or _DEGREE_RE.match(chunk) or chunk.lower() in _CARD_ACTIONS:
+            if (chunk == name or _DEGREE_RE.match(chunk) or _CARD_NOTE_RE.search(chunk)
+                    or chunk.lower() in _CARD_ACTIONS):
                 continue
             headline = chunk
             break
@@ -210,7 +227,7 @@ def _employee_fields(card) -> Tuple[Optional[str], Optional[str]]:
 def parse_employees(html_text: str) -> List[Employee]:
     """Employee cards (name, headline, profile link), deduped, in page order.
 
-    One card per <li> holding a /in/<slug> link. Cards with no profile link
+    One card per list item holding a /in/<slug> link. Cards with no profile link
     or named "LinkedIn Member" (out of network) are dropped.
     """
     doc = _visible_root(html_text)
@@ -223,7 +240,7 @@ def parse_employees(html_text: str) -> List[Employee]:
     for anchor in doc.xpath("//a[@href]"):
         if not _profile_slug(anchor.get("href", "")):
             continue
-        card = _closest(anchor, "li")
+        card = _employee_card(anchor)
         if card is None or card in done_cards:
             continue  # header face piles aren't cards; one employee per card
         done_cards.add(card)

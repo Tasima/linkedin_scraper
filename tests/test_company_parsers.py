@@ -268,3 +268,31 @@ def test_same_member_in_two_sections_merged_keeping_vanity_url(member_id_first):
 def test_employees_empty_or_blocked_page():
     assert parse_employees("") == []
     assert parse_employees(_doc("<h1>Sign in to see who you already know</h1>")) == []
+
+
+def _listitem_card(slug, name, headline, note):
+    url = f"https://www.linkedin.com/in/{slug}/"
+    line = f"<p><span>{headline}</span></p>" if headline else ""
+    return (
+        f'<div><div role="listitem"><div><a href="{url}"></a><a href="{url}"><div>'
+        f'<p><a href="{url}"><span>{name}</span></a></p><p>\u00b7 3rd</p>{line}'
+        f"<p><span>{note}</span></p></div></a><button><span>Follow</span></button></div></div></div>"
+    )
+
+
+def test_employees_in_role_listitem_cards():
+    """The People tab without <li> or design-system classes."""
+    cards = (
+        _listitem_card("tariro-example", "Tariro Example", "Finance Manager at Acme", "Rudo is a mutual connection")
+        + _listitem_card("farai-example", "Farai Example", "", "Based on your profile")
+    )
+    pile = (
+        '<div role="listitem"><a href="https://www.linkedin.com/company/acme/people/">'
+        "<p>1 employee attended Example University</p></a>"
+        '<a href="https://www.linkedin.com/in/tariro-example/"><span>Tariro</span></a></div>'
+    )
+    found = parse_employees(_doc(f'{pile}<div role="list">{cards}</div>'))
+    assert [(e.name, e.designation, e.linkedin_url) for e in found] == [
+        ("Tariro Example", "Finance Manager at Acme", "https://www.linkedin.com/in/tariro-example/"),
+        ("Farai Example", None, "https://www.linkedin.com/in/farai-example/"),
+    ]
